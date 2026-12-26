@@ -139,16 +139,16 @@ function computePartnerRival(pid, sorted, players) {
   const bestPartner = Object.entries(partnerStats)
     .sort(([, a], [, b]) => b.total - a.total)[0];
 
-  // Bête noire = adversaire avec un écart de 3+ défaites (l - w >= 3), sinon aucun
+  // Bête noire = adversaire avec un écart de 2+ défaites (l - w >= 2), sinon aucun
   const beteNoire = Object.entries(rivalStats)
     .map(([id, s]) => [id, s, (s.total - s.w) - s.w]) // écart défaites - victoires
-    .filter(([, , gap]) => gap >= 3)
+    .filter(([, , gap]) => gap >= 2)
     .sort(([, , a], [, , b]) => b - a)[0];
 
-  // Victime favorite = adversaire avec un écart de 3+ victoires (w - l >= 3), sinon aucun
+  // Victime favorite = adversaire avec un écart de 2+ victoires (w - l >= 2), sinon aucun
   const victime = Object.entries(rivalStats)
     .map(([id, s]) => [id, s, s.w - (s.total - s.w)]) // écart victoires - défaites
-    .filter(([, , gap]) => gap >= 3)
+    .filter(([, , gap]) => gap >= 2)
     .sort(([, , a], [, , b]) => b - a)[0];
 
   // Rival = adversaire le plus affronté
@@ -904,6 +904,10 @@ function PlayerModal({ player, qualifiedOnly, monthTitles, info, extras, onClose
           <div style={{ background: C.surface, borderRadius: 10, padding: 12, marginBottom: 14, textAlign: "center" }}>
             <div style={{ fontSize: 10, color: C.muted, fontWeight: 700, letterSpacing: 1.5, marginBottom: 8 }}>ÉVOLUTION DE L'ELO</div>
             <MiniSparklineWide history={player.history.slice(-8)} />
+            <div style={{ display: "flex", justifyContent: "space-between", maxWidth: 280, margin: "6px auto 0", fontSize: 11 }}>
+              <span style={{ color: C.muted }}>{player.history.slice(-8)[0].after} <span style={{ fontSize: 9 }}>début</span></span>
+              <span style={{ color: C.accent, fontWeight: 700 }}>{player.elo} <span style={{ fontSize: 9, color: C.muted, fontWeight: 400 }}>actuel</span></span>
+            </div>
           </div>
         )}
 
@@ -921,7 +925,7 @@ function PlayerModal({ player, qualifiedOnly, monthTitles, info, extras, onClose
         )}
 
         {/* ── Courbe interactive ── */}
-        {curveData.length > 1 && player.played > 0 && (() => {
+        {curveData.length > 1 && player.played > 0 && new Set(curveData.map(p => p.r)).size > 1 && (() => {
           const rh = curveData.map(p => p.r);
           const minR = Math.min(...rh), maxR = Math.max(...rh);
           const rankLevels = [];
@@ -1028,7 +1032,7 @@ function PlayerModal({ player, qualifiedOnly, monthTitles, info, extras, onClose
         )}
 
         {/* ── Relations & calendrier ── */}
-        <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 2, color: C.muted, marginBottom: 8 }}>RELATIONS & CALENDRIER</div>
+        <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 2, color: C.muted, marginBottom: 8 }}>RIVALITÉS</div>
         <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 8 }}>
           {player.rival && (
             <div style={{ display: "flex", alignItems: "center", gap: 10, background: C.surface, borderRadius: 8, padding: "8px 12px" }}>
