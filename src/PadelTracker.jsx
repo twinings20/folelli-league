@@ -43,10 +43,12 @@ const MIN_MATCHES = 3;
 const SUPABASE_URL = "https://xxjbhyxfkhxufisfuspk.supabase.co";
 const SUPABASE_KEY = "sb_publishable_lK2zV4x6xnvJZ4ts5z-Gow_iPwH22tO";
 const ADMIN_CODE_STORAGE = "folelli_admin_code";
+const ROW_ID = "main";   // même base qu avant (les données padel y restent, masquées)
+const SAVE_RPC = "save_league_data";
 
 async function loadFromCloud() {
   try {
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/league_data?id=eq.main&select=data`, {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/league_data?id=eq.${ROW_ID}&select=data`, {
       headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` }
     });
     if (!res.ok) return { data: null, error: true };
@@ -60,7 +62,7 @@ async function loadFromCloud() {
 
 async function saveToCloud(adminCode, data) {
   try {
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/save_league_data`, {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${SAVE_RPC}`, {
       method: "POST",
       headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json" },
       body: JSON.stringify({ admin_code: adminCode, new_data: data })
@@ -84,8 +86,8 @@ function computeStreak(pid, sorted) {
   let streak = 0;
   let streakType = null;
   for (const m of byDate) {
-    const inA = [m.a1, m.a2].includes(pid);
-    const inB = [m.b1, m.b2].includes(pid);
+    const inA = tm(m.a1, m.a2).includes(pid);
+    const inB = tm(m.b1, m.b2).includes(pid);
     if (!inA && !inB) continue;
     const aSets = m.sets.filter(s => s.a > s.b).length;
     const bSets = m.sets.filter(s => s.b > s.a).length;
@@ -105,8 +107,8 @@ function computePartnerRival(pid, sorted, players) {
   const rivalStats = {};   // rivalId → {w, total}
 
   sorted.forEach(m => {
-    const inA = [m.a1, m.a2].includes(pid);
-    const inB = [m.b1, m.b2].includes(pid);
+    const inA = tm(m.a1, m.a2).includes(pid);
+    const inB = tm(m.b1, m.b2).includes(pid);
     if (!inA && !inB) return;
 
     const aSets = m.sets.filter(s => s.a > s.b).length;
@@ -114,8 +116,8 @@ function computePartnerRival(pid, sorted, players) {
     const aWin = aSets > bSets;
     const won = (inA && aWin) || (inB && !aWin);
 
-    const partners = inA ? [m.a1, m.a2].filter(x => x !== pid) : [m.b1, m.b2].filter(x => x !== pid);
-    const rivals = inA ? [m.b1, m.b2] : [m.a1, m.a2];
+    const partners = inA ? tm(m.a1, m.a2).filter(x => x !== pid) : tm(m.b1, m.b2).filter(x => x !== pid);
+    const rivals = inA ? tm(m.b1, m.b2) : tm(m.a1, m.a2);
 
     partners.forEach(id => {
       if (!partnerStats[id]) partnerStats[id] = { w: 0, total: 0 };
@@ -166,14 +168,40 @@ function computePartnerRival(pid, sorted, players) {
 }
 
 // ─── Main compute ─────────────────────────────────────────────────────────────
+// Un match 1v1 est stocké avec a2 = b2 = "" : tm() ignore les places vides.
+const tm = (...ids) => ids.filter(Boolean);
+const isSolo = m => !m.a2 && !m.b2;
+const teamLbl = (fn, ids, sep = " / ", first = false) => tm(...ids).map(id => { const n = fn(id) || ""; return first ? n.split(" ")[0] : n; }).join(sep);
+const soloMult = m => (isSolo(m) && m.sport !== "tennis" ? 1.25 : 1); // un 1v1 de padel pèse plus qu'un double ; en tennis tout est en simple
+const kFor = (m, n) => K; // K fixe (32) pour tous les sports : la saison de tennis a une fin, les ELO repartent à zéro à la saison suivante
+const startOf = p => (p && p.startElo != null ? p.startElo : ELO_START);
+const matchSport = m => m.sport || "padel";
+const normName = s => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+const TENNIS_ALIASES = { "thomas balestri": "balestri", "jean paul giannorsi": "jp giannorsi" }; // noms différents du padel
+const TENNIS_IMPORT = [
+  ["Jean-Thomas MONDOLONI","15/1"],["Luca RIBEIRO DE OLIVEIRA","15/2"],["Pierre Jean FINALTERI","15/2"],
+  ["Jean François MARCHI","15/3"],["Paul François GIACOMI","15/3"],["Carlu Maria GERONIMI","15/4"],
+  ["Thomas ANDREANI","15/4"],["Emmanuel FRERIKS","15/4"],["Philippe ANDREANI","15/5"],
+  ["Jean-Louis NICOLOSI","30"],["Eric GIUDICELLI","30"],["Ghjuvan-Camellu PASQUALI","30/1"],
+  ["Renaud AUBOIROUX","30/1"],["Pierre Louis SUZZONI","30/1"],["Jean Noël VELLOZZI","30/1"],
+  ["Patrick BOTTACCI","30/2"],["Philippe LAZZARINI","30/2"],["Frederic SIMONNET","30/2"],
+  ["Florent HOURTOLOU","30/2"],["Joel FINIDORI","30/2"],["Jean-Michel VELLOZZI","30/2"],
+  ["pierrefrancois PAGLIARI","30/4"],["Dominique PENARD","40"],["Thomas BALESTRI","40"],
+  ["Alain-vincent ANDREOLI","NC"],["Jean paul GIANNORSI","NC"],["Jean-christophe CETTE","NC"],
+  ["Theo Sales","NC"],["Joseph GIANNINELLI","NC"],["cyril-valentin VILLA","NC"],["Laurent PIETRANTONI","NC"],
+];
+const playsSport = (p, sport) => (p.sports || ["padel"]).includes(sport);
+const TENNIS_RANKS = ["NC","40","30/5","30/4","30/3","30/2","30/1","30","15/5","15/4","15/3","15/2","15/1","15","5/6","4/6","3/6","2/6","1/6","0"];
+const tennisStartElo = rank => { const i = TENNIS_RANKS.indexOf(rank); return i < 0 ? 400 : 400 + 100 * i; }; // 100 pts par échelon, 30/1 = 1000 (tennis uniquement)
+
 function computeElo(players, matches) {
   const ratings = {};
   const played = {};
-  players.forEach(p => { ratings[p.id] = ELO_START; played[p.id] = 0; });
+  players.forEach(p => { ratings[p.id] = startOf(p); played[p.id] = 0; });
 
   const sorted = [...matches].map((m, i) => ({ ...m, _idx: i })).sort((a, b) => new Date(a.date) - new Date(b.date) || a._idx - b._idx);
   const history = {};
-  players.forEach(p => { history[p.id] = [{ after: ELO_START, matchId: null }]; });
+  players.forEach(p => { history[p.id] = [{ after: startOf(p), matchId: null }]; });
   const ratingSnapshots = []; // snapshot of all ratings after each match
 
   sorted.forEach(m => {
@@ -182,10 +210,10 @@ function computeElo(players, matches) {
     const aWin = aSets > bSets;
     // 1-0 → ×0.70 | 2-0 → ×1.0 | 2-1 → ×0.85 | 1-1 STB → ×0.70
     const totalSetsPlayed = aSets + bSets;
-    const kMult = m.superTieBreak ? 0.70 : totalSetsPlayed === 1 ? 0.70 : totalSetsPlayed === 2 ? 1.0 : 0.85;
+    const kMult = (m.superTieBreak ? 0.70 : totalSetsPlayed === 1 ? 0.70 : totalSetsPlayed === 2 ? 1.0 : 0.85) * soloMult(m);
 
-    const teamA = [m.a1, m.a2].filter(id => ratings[id] !== undefined);
-    const teamB = [m.b1, m.b2].filter(id => ratings[id] !== undefined);
+    const teamA = tm(m.a1, m.a2).filter(id => ratings[id] !== undefined);
+    const teamB = tm(m.b1, m.b2).filter(id => ratings[id] !== undefined);
     const avgA = teamA.reduce((s, id) => s + ratings[id], 0) / (teamA.length || 1);
     const avgB = teamB.reduce((s, id) => s + ratings[id], 0) / (teamB.length || 1);
     const expA = eloExpected(avgA, avgB);
@@ -195,13 +223,13 @@ function computeElo(players, matches) {
     const newRatings = { ...ratings };
 
     teamA.forEach(id => {
-      const delta = Math.round(K * kMult * (scoreA - expA));
+      const delta = Math.round(kFor(m, played[id] || 0) * kMult * (scoreA - expA));
       newRatings[id] = ratings[id] + delta;
       played[id] = (played[id] || 0) + 1;
       history[id].push({ after: newRatings[id], matchId: m.id, delta });
     });
     teamB.forEach(id => {
-      const delta = Math.round(K * kMult * (scoreB - expB));
+      const delta = Math.round(kFor(m, played[id] || 0) * kMult * (scoreB - expB));
       newRatings[id] = ratings[id] + delta;
       played[id] = (played[id] || 0) + 1;
       history[id].push({ after: newRatings[id], matchId: m.id, delta });
@@ -215,15 +243,15 @@ function computeElo(players, matches) {
       const aSets = m.sets.filter(s => s.a > s.b).length;
       const bSets = m.sets.filter(s => s.b > s.a).length;
       const aWin = aSets > bSets;
-      return (aWin && [m.a1, m.a2].includes(p.id)) || (!aWin && [m.b1, m.b2].includes(p.id));
+      return (aWin && tm(m.a1, m.a2).includes(p.id)) || (!aWin && tm(m.b1, m.b2).includes(p.id));
     }).length;
     const losses = (played[p.id] || 0) - wins;
     const elo = ratings[p.id] ?? ELO_START;
     // Jeux gagnés / perdus + nombre de sets joués (hors STB)
     let gamesW = 0, gamesL = 0, setsPlayed = 0;
     sorted.forEach(m => {
-      const inA = [m.a1, m.a2].includes(p.id);
-      const inB = [m.b1, m.b2].includes(p.id);
+      const inA = tm(m.a1, m.a2).includes(p.id);
+      const inB = tm(m.b1, m.b2).includes(p.id);
       if (!inA && !inB) return;
       const realSets = m.superTieBreak ? m.sets.slice(0, -1) : m.sets; // exclure le STB des jeux
       realSets.forEach(s => {
@@ -239,7 +267,7 @@ function computeElo(players, matches) {
     // Évolution du classement sur les 5 derniers matchs du joueur
     const playerMatchIndexes = [];
     sorted.forEach((m, idx) => {
-      if ([m.a1,m.a2,m.b1,m.b2].includes(p.id)) playerMatchIndexes.push(idx);
+      if (tm(m.a1, m.a2, m.b1, m.b2).includes(p.id)) playerMatchIndexes.push(idx);
     });
     const qualifiedIds = players.filter(pl => (played[pl.id] || 0) >= MIN_MATCHES).map(pl => pl.id);
     const rankHistory = playerMatchIndexes.slice(-5).map(idx => {
@@ -265,10 +293,10 @@ function computeElo(players, matches) {
       const m = sorted[idx];
       const aS = m.sets.filter(s => s.a > s.b).length;
       const bS = m.sets.filter(s => s.b > s.a).length;
-      const inA = [m.a1, m.a2].includes(p.id);
+      const inA = tm(m.a1, m.a2).includes(p.id);
       const won = (inA && aS > bS) || (!inA && bS > aS);
       const partnerId = inA ? (m.a1 === p.id ? m.a2 : m.a1) : (m.b1 === p.id ? m.b2 : m.b1);
-      const opps = inA ? [m.b1, m.b2] : [m.a1, m.a2];
+      const opps = inA ? tm(m.b1, m.b2) : tm(m.a1, m.a2);
       const pn = id => players.find(pl => pl.id === id)?.name || "?";
       const setsTxt = m.sets.map(s => inA ? `${s.a}-${s.b}` : `${s.b}-${s.a}`).join(" · ");
       const d = new Date(m.date);
@@ -285,27 +313,27 @@ function computeElo(players, matches) {
         .map(pl => ({ id: pl.id, elo: snap ? (snap[pl.id] ?? ELO_START) : ELO_START })).sort((a, b) => b.elo - a.elo);
       const posQ = rankedQ.findIndex(r => r.id === p.id);
       const rankQ = posQ >= 0 ? posQ + 1 : null;
-      return { rank, rankQ, dateShort, dateLong, won, partner: pn(partnerId), opp1: pn(opps[0]), opp2: pn(opps[1]), setsTxt, delta };
+      return { rank, rankQ, dateShort, dateLong, won, partner: partnerId ? pn(partnerId) : "Solo", opp1: pn(opps[0]), opp2: opps[1] ? pn(opps[1]) : "", setsTxt, delta };
     });
 
     // 5 derniers matchs (enrichis)
     const pNameL = id => players.find(pl => pl.id === id)?.name || "?";
-    const last5 = sorted.filter(m => [m.a1,m.a2,m.b1,m.b2].includes(p.id)).slice(-5).map(m => {
+    const last5 = sorted.filter(m => tm(m.a1, m.a2, m.b1, m.b2).includes(p.id)).slice(-5).map(m => {
       const aSets = m.sets.filter(s => s.a > s.b).length;
       const bSets = m.sets.filter(s => s.b > s.a).length;
-      const inA = [m.a1,m.a2].includes(p.id);
+      const inA = tm(m.a1, m.a2).includes(p.id);
       const won = (inA && aSets>bSets)||(!inA && bSets>aSets);
       const partnerId = inA ? (m.a1 === p.id ? m.a2 : m.a1) : (m.b1 === p.id ? m.b2 : m.b1);
-      const opps = inA ? [m.b1, m.b2] : [m.a1, m.a2];
+      const opps = inA ? tm(m.b1, m.b2) : tm(m.a1, m.a2);
       const setsTxt = m.sets.map(s => inA ? `${s.a}-${s.b}` : `${s.b}-${s.a}`).join(" · ");
       const dateTxt = new Date(m.date).toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
-      return { won, partner: pNameL(partnerId), opp1: pNameL(opps[0]), opp2: pNameL(opps[1]), setsTxt, dateTxt };
+      return { won, partner: partnerId ? pNameL(partnerId) : "Solo", opp1: pNameL(opps[0]), opp2: opps[1] ? pNameL(opps[1]) : "", setsTxt, dateTxt };
     }).reverse();
 
     // Performance par format
     const formats = { "2-0": {w:0,l:0}, "2-1": {w:0,l:0}, "STB": {w:0,l:0}, "1set": {w:0,l:0} };
     sorted.forEach(m => {
-      const inA = [m.a1,m.a2].includes(p.id), inB = [m.b1,m.b2].includes(p.id);
+      const inA = tm(m.a1, m.a2).includes(p.id), inB = tm(m.b1, m.b2).includes(p.id);
       if (!inA && !inB) return;
       const aSets = m.sets.filter(s=>s.a>s.b).length, bSets = m.sets.filter(s=>s.b>s.a).length;
       const won = (inA && aSets>bSets)||(!inA && bSets>aSets);
@@ -327,8 +355,8 @@ function computeElo(players, matches) {
   stats.forEach(p => {
     let totalOpp = 0, count = 0;
     sorted.forEach((m, idx) => {
-      const inA = [m.a1, m.a2].includes(p.id);
-      const inB = [m.b1, m.b2].includes(p.id);
+      const inA = tm(m.a1, m.a2).includes(p.id);
+      const inB = tm(m.b1, m.b2).includes(p.id);
       if (!inA && !inB) return;
       const pre = idx > 0 ? ratingSnapshots[idx - 1] : null;
       const g = id => {
@@ -336,8 +364,8 @@ function computeElo(players, matches) {
         const current = ratings[id] ?? ELO_START;
         return (atMatch + current) / 2;
       };
-      const opps = inA ? [m.b1, m.b2] : [m.a1, m.a2];
-      totalOpp += (g(opps[0]) + g(opps[1])) / 2;
+      const opps = inA ? tm(m.b1, m.b2) : tm(m.a1, m.a2);
+      totalOpp += opps.reduce((s, o) => s + g(o), 0) / (opps.length || 1);
       count++;
     });
     p.avgOppElo = count > 0 ? Math.round(totalOpp / count) : null;
@@ -350,22 +378,24 @@ function computeElo(players, matches) {
   // Re-run ELO without the last match to get previous ranks
   if (sorted.length > 0) {
     const prevRatings = {};
-    players.forEach(p => { prevRatings[p.id] = ELO_START; });
+    players.forEach(p => { prevRatings[p.id] = startOf(p); });
+    const pc = {};
     const withoutLast = sorted.slice(0, -1);
     withoutLast.forEach(m => {
       const aSets = m.sets.filter(s => s.a > s.b).length;
       const bSets = m.sets.filter(s => s.b > s.a).length;
       const aWin = aSets > bSets;
       const totalSetsPlayed = aSets + bSets;
-      const kMult = m.superTieBreak ? 0.70 : totalSetsPlayed === 1 ? 0.70 : totalSetsPlayed === 2 ? 1.0 : 0.85;
-      const tA = [m.a1, m.a2].filter(id => prevRatings[id] !== undefined);
-      const tB = [m.b1, m.b2].filter(id => prevRatings[id] !== undefined);
+      const kMult = (m.superTieBreak ? 0.70 : totalSetsPlayed === 1 ? 0.70 : totalSetsPlayed === 2 ? 1.0 : 0.85) * soloMult(m);
+      const tA = tm(m.a1, m.a2).filter(id => prevRatings[id] !== undefined);
+      const tB = tm(m.b1, m.b2).filter(id => prevRatings[id] !== undefined);
       const avgA = tA.reduce((s, id) => s + prevRatings[id], 0) / (tA.length || 1);
       const avgB = tB.reduce((s, id) => s + prevRatings[id], 0) / (tB.length || 1);
       const expA = 1 / (1 + Math.pow(10, (avgB - avgA) / 400));
       const nr = { ...prevRatings };
-      tA.forEach(id => { nr[id] = prevRatings[id] + Math.round(K * kMult * ((aWin ? 1 : 0) - expA)); });
-      tB.forEach(id => { nr[id] = prevRatings[id] + Math.round(K * kMult * ((aWin ? 0 : 1) - (1 - expA))); });
+      tA.forEach(id => { nr[id] = prevRatings[id] + Math.round(kFor(m, pc[id] || 0) * kMult * ((aWin ? 1 : 0) - expA)); });
+      tB.forEach(id => { nr[id] = prevRatings[id] + Math.round(kFor(m, pc[id] || 0) * kMult * ((aWin ? 0 : 1) - (1 - expA))); });
+      [...tA, ...tB].forEach(id => { pc[id] = (pc[id] || 0) + 1; });
       Object.assign(prevRatings, nr);
     });
     const prevStats = players.map(p => ({ id: p.id, elo: prevRatings[p.id] ?? ELO_START }))
@@ -414,7 +444,7 @@ function computeYearTrophies(players, matches, year) {
   // Reconstruire les ELO chronologiquement pour connaître l'ELO à chaque match d'un joueur
   const K = 32, START = 1000;
   const ratings = {};
-  players.forEach(p => { ratings[p.id] = START; });
+  players.forEach(p => { ratings[p.id] = startOf(p); });
   const eloAtMatch = {}; // playerId -> [{date, eloBefore, eloAfter, year}]
   players.forEach(p => { eloAtMatch[p.id] = []; });
 
@@ -422,15 +452,16 @@ function computeYearTrophies(players, matches, year) {
     const aS = m.sets.filter(s => s.a > s.b).length;
     const bS = m.sets.filter(s => s.b > s.a).length;
     const aWin = aS > bS; const total = aS + bS;
-    const kM = m.superTieBreak ? 0.70 : (total === 1 ? 0.70 : (total === 2 ? 1.0 : 0.85));
-    const avgA = (ratings[m.a1] + ratings[m.a2]) / 2;
-    const avgB = (ratings[m.b1] + ratings[m.b2]) / 2;
+    const kM = (m.superTieBreak ? 0.70 : (total === 1 ? 0.70 : (total === 2 ? 1.0 : 0.85))) * soloMult(m);
+    const tAx = tm(m.a1, m.a2), tBx = tm(m.b1, m.b2);
+    const avgA = tAx.reduce((s, id) => s + ratings[id], 0) / (tAx.length || 1);
+    const avgB = tBx.reduce((s, id) => s + ratings[id], 0) / (tBx.length || 1);
     const eA = 1 / (1 + Math.pow(10, (avgB - avgA) / 400));
-    const dA = Math.round(K * kM * ((aWin ? 1 : 0) - eA));
-    const dB = Math.round(K * kM * ((aWin ? 0 : 1) - (1 - eA)));
+    const dA = Math.round(kFor(m, eloAtMatch[tAx[0]]?.length || 0) * kM * ((aWin ? 1 : 0) - eA));
+    const dB = Math.round(kFor(m, eloAtMatch[tBx[0]]?.length || 0) * kM * ((aWin ? 0 : 1) - (1 - eA)));
     const y = new Date(m.date).getFullYear();
-    [m.a1, m.a2].forEach(id => { eloAtMatch[id].push({ before: ratings[id], after: ratings[id] + dA, year: y }); ratings[id] += dA; });
-    [m.b1, m.b2].forEach(id => { eloAtMatch[id].push({ before: ratings[id], after: ratings[id] + dB, year: y }); ratings[id] += dB; });
+    tm(m.a1, m.a2).forEach(id => { eloAtMatch[id].push({ before: ratings[id], after: ratings[id] + dA, year: y }); ratings[id] += dA; });
+    tm(m.b1, m.b2).forEach(id => { eloAtMatch[id].push({ before: ratings[id], after: ratings[id] + dB, year: y }); ratings[id] += dB; });
   });
 
   // Stats de jeux par set, sur l'année demandée
@@ -489,7 +520,7 @@ function computePeriods(players, matches) {
 
   // Éligibilité aux titres : réservée aux joueurs du classement officiel (MIN_MATCHES en carrière)
   const careerCount = {};
-  matches.forEach(m => [m.a1, m.a2, m.b1, m.b2].forEach(id => { careerCount[id] = (careerCount[id] || 0) + 1; }));
+  matches.forEach(m => tm(m.a1, m.a2, m.b1, m.b2).forEach(id => { careerCount[id] = (careerCount[id] || 0) + 1; }));
   const eligible = id => (careerCount[id] || 0) >= MIN_MATCHES;
 
   const monthly = {};
@@ -528,23 +559,25 @@ function computePeriods(players, matches) {
 function computeMonthly(players, matches) {
   const sorted = [...matches].map((m, i) => ({ ...m, _idx: i })).sort((a, b) => new Date(a.date) - new Date(b.date) || a._idx - b._idx);
   const ratings = {};
-  players.forEach(p => { ratings[p.id] = ELO_START; });
+  const mcnt = {};
+  players.forEach(p => { ratings[p.id] = startOf(p); });
   const monthly = {}; // month -> playerId -> stats
 
   sorted.forEach(m => {
-    const month = new Date(m.date).toISOString().slice(0, 7);
+    const month = (() => { const d = new Date(m.date); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; })();
     const aS = m.sets.filter(s => s.a > s.b).length;
     const bS = m.sets.filter(s => s.b > s.a).length;
     const aWin = aS > bS;
     const total = aS + bS;
-    const kM = m.superTieBreak ? 0.70 : total === 1 ? 0.70 : total === 2 ? 1.0 : 0.85;
-    const tA = [m.a1, m.a2].filter(id => ratings[id] !== undefined);
-    const tB = [m.b1, m.b2].filter(id => ratings[id] !== undefined);
+    const kM = (m.superTieBreak ? 0.70 : total === 1 ? 0.70 : total === 2 ? 1.0 : 0.85) * soloMult(m);
+    const tA = tm(m.a1, m.a2).filter(id => ratings[id] !== undefined);
+    const tB = tm(m.b1, m.b2).filter(id => ratings[id] !== undefined);
     const avgA = tA.reduce((s, id) => s + ratings[id], 0) / (tA.length || 1);
     const avgB = tB.reduce((s, id) => s + ratings[id], 0) / (tB.length || 1);
     const expA = 1 / (1 + Math.pow(10, (avgB - avgA) / 400));
-    const dA = Math.round(K * kM * ((aWin ? 1 : 0) - expA));
-    const dB = Math.round(K * kM * ((aWin ? 0 : 1) - (1 - expA)));
+    const dA = Math.round(kFor(m, mcnt[tA[0]] || 0) * kM * ((aWin ? 1 : 0) - expA));
+    const dB = Math.round(kFor(m, mcnt[tB[0]] || 0) * kM * ((aWin ? 0 : 1) - (1 - expA)));
+    [...tA, ...tB].forEach(id => { mcnt[id] = (mcnt[id] || 0) + 1; });
     const real = m.superTieBreak ? m.sets.slice(0, -1) : m.sets;
     const gA = real.reduce((s, x) => s + x.a, 0);
     const gB = real.reduce((s, x) => s + x.b, 0);
@@ -596,6 +629,7 @@ function computeDuos(players, matches) {
   };
 
   sorted.forEach(m => {
+    if (isSolo(m)) return; // pas de duo en 1v1
     const aSets = m.sets.filter(s => s.a > s.b).length;
     const bSets = m.sets.filter(s => s.b > s.a).length;
     const aWin = aSets > bSets;
@@ -625,8 +659,8 @@ function computeDuos(players, matches) {
     duoB.matchList.push({ ...m, won: !aWin, isTeamA: false, deltaElo: deltaB });
 
     // Individual W/L
-    [m.a1, m.a2].forEach(id => { if (indiv[id]) { if (aWin) indiv[id].w++; else indiv[id].l++; } });
-    [m.b1, m.b2].forEach(id => { if (indiv[id]) { if (!aWin) indiv[id].w++; else indiv[id].l++; } });
+    tm(m.a1, m.a2).forEach(id => { if (indiv[id]) { if (aWin) indiv[id].w++; else indiv[id].l++; } });
+    tm(m.b1, m.b2).forEach(id => { if (indiv[id]) { if (!aWin) indiv[id].w++; else indiv[id].l++; } });
   });
 
   const pName = id => players.find(p => p.id === id)?.name || "?";
@@ -1010,7 +1044,9 @@ export default function PadelTracker() {
   const [data, setData] = useState({ players: [], matches: [] });
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState("accueil");
-  const [matchForm, setMatchForm] = useState({ a1: "", a2: "", b1: "", b2: "", sets: [{ a: "", b: "" }, { a: "", b: "" }], superTieBreak: false, note: "" });
+  const [sport, setSport] = useState("tennis");
+  const [newRank, setNewRank] = useState("NC");
+  const [matchForm, setMatchForm] = useState({ mode: "double", a1: "", a2: "", b1: "", b2: "", sets: [{ a: "", b: "" }, { a: "", b: "" }], superTieBreak: false, note: "" });
   const [newPlayer, setNewPlayer] = useState("");
   const [flash, setFlash] = useState(null);
   const [selectedPlayer, setSelectedPlayer] = useState(null);
@@ -1033,121 +1069,7 @@ export default function PadelTracker() {
   const [editNameVal, setEditNameVal] = useState("");
   const [h2hB, setH2hB] = useState("");
 
-  const DEFAULT_DATA = {
-    players: [
-      { id: "p1", name: "Theo SALÈS" },
-      { id: "p2", name: "Alex LEPORATI" },
-      { id: "p3", name: "Jp GIANNORSI" },
-      { id: "p4", name: "Anthony LUZI" },
-      { id: "p5", name: "Antoine PIANELLI" },
-      { id: "p6", name: "Rémi FOUQUET" },
-      { id: "p7", name: "Rémi Copain Boulanger" },
-      { id: "p8", name: "Thomas Andreani" },
-      { id: "p9", name: "Ficello" },
-      { id: "p10", name: "Petru Pa" },
-      { id: "p11", name: "JB Cozzani" },
-      { id: "guest", name: "Invité" },
-    ],
-    // Matches ordered chronologically; same-day matches get +1h per match to preserve ELO order
-    matches: [
-      {
-        id: "m1",
-        date: "2026-06-15T17:00:00.000Z",
-        a1: "p1", a2: "p2", b1: "p3", b2: "p4",
-        sets: [{ a: 6, b: 4 }, { a: 5, b: 6 }, { a: 7, b: 10 }],
-        superTieBreak: true,
-        note: ""
-      },
-      {
-        id: "m2",
-        date: "2026-06-15T18:00:00.000Z",
-        a1: "p1", a2: "p2", b1: "p3", b2: "p4",
-        sets: [{ a: 6, b: 0 }, { a: 7, b: 5 }],
-        superTieBreak: false,
-        note: ""
-      },
-      {
-        id: "m3",
-        date: "2026-06-21T17:00:00.000Z",
-        a1: "p2", a2: "p3", b1: "p5", b2: "p6",
-        sets: [{ a: 6, b: 1 }, { a: 6, b: 3 }],
-        superTieBreak: false,
-        note: ""
-      },
-      {
-        id: "m4",
-        date: "2026-06-23T17:00:00.000Z",
-        a1: "p1", a2: "p2", b1: "p6", b2: "p7",
-        sets: [{ a: 6, b: 4 }, { a: 6, b: 2 }],
-        superTieBreak: false,
-        note: ""
-      },
-      {
-        id: "m5",
-        date: "2026-06-28T17:00:00.000Z",
-        a1: "p1", a2: "p8", b1: "p3", b2: "p9",
-        sets: [{ a: 6, b: 1 }, { a: 1, b: 6 }, { a: 6, b: 4 }],
-        superTieBreak: false,
-        note: ""
-      },
-      {
-        id: "m6",
-        date: "2026-06-29T17:00:00.000Z",
-        a1: "p1", a2: "p2", b1: "p3", b2: "p6",
-        sets: [{ a: 6, b: 4 }, { a: 2, b: 6 }, { a: 4, b: 6 }],
-        superTieBreak: false,
-        note: ""
-      },
-      {
-        id: "m7",
-        date: "2026-07-02T17:00:00.000Z",
-        a1: "p3", a2: "p9", b1: "p4", b2: "p10",
-        sets: [{ a: 5, b: 7 }, { a: 7, b: 6 }, { a: 6, b: 3 }],
-        superTieBreak: false,
-        note: ""
-      },
-      {
-        id: "m8",
-        date: "2026-07-03T17:00:00.000Z",
-        a1: "p1", a2: "p6", b1: "p3", b2: "p9",
-        sets: [{ a: 2, b: 6 }, { a: 4, b: 6 }],
-        superTieBreak: false,
-        note: ""
-      },
-      {
-        id: "m9",
-        date: "2026-07-03T18:00:00.000Z",
-        a1: "p1", a2: "p3", b1: "p6", b2: "p9",
-        sets: [{ a: 3, b: 6 }],
-        superTieBreak: false,
-        note: ""
-      },
-      {
-        id: "m10",
-        date: "2026-07-03T19:00:00.000Z",
-        a1: "p1", a2: "p9", b1: "p3", b2: "p6",
-        sets: [{ a: 7, b: 5 }],
-        superTieBreak: false,
-        note: ""
-      },
-      {
-        id: "m11",
-        date: "2026-07-08T17:00:00.000Z",
-        a1: "p2", a2: "p3", b1: "p11", b2: "p4",
-        sets: [{ a: 3, b: 6 }, { a: 3, b: 6 }],
-        superTieBreak: false,
-        note: ""
-      },
-      {
-        id: "m12",
-        date: "2026-07-08T18:00:00.000Z",
-        a1: "p3", a2: "p4", b1: "p2", b2: "p11",
-        sets: [{ a: 0, b: 6 }, { a: 0, b: 6 }],
-        superTieBreak: false,
-        note: ""
-      },
-    ]
-  };
+  const DEFAULT_DATA = { players: [], matches: [] };
 
   useEffect(() => {
     loadFromCloud().then(({ data: cloud, error }) => {
@@ -1163,12 +1085,23 @@ export default function PadelTracker() {
     });
   }, []);
 
-  const { players, matches } = data;
+  const allPlayers = data.players, allMatches = data.matches;
+  const players = allPlayers.filter(p => playsSport(p, sport))
+    .map(p => sport === "tennis" ? { ...p, startElo: p.tennisStart ?? tennisStartElo(p.tennisRank) } : p);
+  const matches = allMatches.filter(m => matchSport(m) === sport);
+  const soloMode = sport === "tennis" || matchForm.mode === "solo";
   const eloStats = computeElo(players, matches);
 
   const isAdmin = adminCode.length > 0;
 
-  function persist(next) {
+  function persist(next, force = false) {
+    // Garde-fou : si les données affichées sont le jeu par défaut (cloud illisible ou vide),
+    // on refuse d'écrire pour ne jamais écraser la vraie base par des données périmées.
+    if (!force && (cloudError || cloudEmpty)) {
+      setFlash("🛑 Données du cloud non chargées — enregistrement bloqué pour protéger ta base. Recharge l'appli.");
+      setTimeout(() => setFlash(null), 5000);
+      return false;
+    }
     if (!isAdmin) {
       setFlash("🔒 Mode lecture — entre le code admin dans l'onglet Joueurs.");
       setTimeout(() => setFlash(null), 3500);
@@ -1205,18 +1138,42 @@ export default function PadelTracker() {
 
   function addPlayer() {
     const name = newPlayer.trim();
-    if (!name || players.find(p => p.name.toLowerCase() === name.toLowerCase())) return;
-    persist({ ...data, players: [...players, { id: uid(), name }] });
+    if (!name) return;
+    const rk = sport === "tennis" ? { tennisRank: newRank } : {};
+    const existing = allPlayers.find(p => p.name.toLowerCase() === name.toLowerCase());
+    if (existing) {
+      if (playsSport(existing, sport)) return;
+      persist({ ...data, players: allPlayers.map(p => p.id === existing.id ? { ...p, sports: [...(p.sports || ["padel"]), sport], ...rk } : p) });
+    } else {
+      persist({ ...data, players: [...allPlayers, { id: uid(), name, sports: [sport], ...rk }] });
+    }
     setNewPlayer("");
   }
 
+  function importTennis() {
+    const merges = [];
+    const next = [...allPlayers];
+    TENNIS_IMPORT.forEach(([name, rank]) => {
+      const key = TENNIS_ALIASES[normName(name)] || normName(name);
+      const idx = next.findIndex(p => normName(p.name) === key);
+      if (idx >= 0) {
+        merges.push(`${name} = ${next[idx].name}`);
+        next[idx] = { ...next[idx], sports: [...new Set([...(next[idx].sports || ["padel"]), "tennis"])], tennisRank: rank };
+      } else {
+        next.push({ id: uid(), name, sports: ["tennis"], tennisRank: rank });
+      }
+    });
+    if (!window.confirm(`Importer ${TENNIS_IMPORT.length} joueurs de tennis ?\n\nFusionnés avec des joueurs de padel existants :\n${merges.join("\n") || "(aucun)"}`)) return;
+    persist({ ...data, players: next }, true);
+  }
+
   function removePlayer(id) {
-    if (matches.some(m => [m.a1, m.a2, m.b1, m.b2].includes(id))) {
+    if (allMatches.some(m => tm(m.a1, m.a2, m.b1, m.b2).includes(id))) {
       setFlash("Ce joueur a des matchs. Supprimez d'abord ses matchs.");
       setTimeout(() => setFlash(null), 3000);
       return;
     }
-    persist({ ...data, players: players.filter(p => p.id !== id) });
+    persist({ ...data, players: allPlayers.filter(p => p.id !== id) });
   }
 
   function addSet() { setMatchForm(f => ({ ...f, sets: [...f.sets, { a: "", b: "" }] })); }
@@ -1230,29 +1187,30 @@ export default function PadelTracker() {
 
   function submitMatch() {
     const { a1, a2, b1, b2, sets, note } = matchForm;
-    const p4 = [a1, a2, b1, b2];
-    if (p4.some(p => !p) || new Set(p4).size < 4) {
-      setFlash("4 joueurs différents requis."); setTimeout(() => setFlash(null), 3000); return;
+    const solo = soloMode;
+    const p4 = solo ? [a1, b1] : [a1, a2, b1, b2];
+    if (p4.some(p => !p) || new Set(p4).size < p4.length) {
+      setFlash(solo ? "2 joueurs différents requis." : "4 joueurs différents requis."); setTimeout(() => setFlash(null), 3000); return;
     }
     const parsedSets = sets.map(s => ({ a: parseInt(s.a), b: parseInt(s.b) }));
     if (parsedSets.some(s => isNaN(s.a) || isNaN(s.b))) {
       setFlash("Remplis tous les scores."); setTimeout(() => setFlash(null), 3000); return;
     }
-    const match = { id: uid(), date: new Date().toISOString(), a1, a2, b1, b2, sets: parsedSets, superTieBreak: matchForm.superTieBreak, note };
-    if (!persist({ ...data, matches: [match, ...matches] })) return;
-    setMatchForm({ a1: "", a2: "", b1: "", b2: "", sets: [{ a: "", b: "" }, { a: "", b: "" }], superTieBreak: false, note: "" });
+    const match = { id: uid(), ...(sport === "tennis" ? { sport: "tennis" } : {}), date: new Date().toISOString(), a1, a2: solo ? "" : a2, b1, b2: solo ? "" : b2, sets: parsedSets, superTieBreak: matchForm.superTieBreak, note };
+    if (!persist({ ...data, matches: [match, ...allMatches] })) return;
+    setMatchForm({ mode: "double", a1: "", a2: "", b1: "", b2: "", sets: [{ a: "", b: "" }, { a: "", b: "" }], superTieBreak: false, note: "" });
     setFlash("✓ Match enregistré !"); setTimeout(() => setFlash(null), 2000);
     setTab("ranking");
   }
 
-  function deleteMatch(id) { persist({ ...data, matches: matches.filter(m => m.id !== id) }); }
+  function deleteMatch(id) { persist({ ...data, matches: allMatches.filter(m => m.id !== id) }); }
   function updateMatchDate(id, isoDate) {
-    persist({ ...data, matches: matches.map(m => m.id === id ? { ...m, date: new Date(isoDate + "T12:00:00").toISOString() } : m) });
+    persist({ ...data, matches: allMatches.map(m => m.id === id ? { ...m, date: new Date(isoDate + "T12:00:00").toISOString() } : m) });
   }
   function renamePlayer(id, name) {
     const trimmed = name.trim();
     if (!trimmed) return;
-    persist({ ...data, players: players.map(p => p.id === id ? { ...p, name: trimmed } : p) });
+    persist({ ...data, players: allPlayers.map(p => p.id === id ? { ...p, name: trimmed } : p) });
   }
 
   const pName = id => players.find(p => p.id === id)?.name || "?";
@@ -1276,7 +1234,7 @@ export default function PadelTracker() {
     <>
       <style>{css}</style>
       <div style={{ minHeight: "100vh", background: C.bg, display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column", gap: 12 }}>
-        <div style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: 28, letterSpacing: 4, color: C.accent }}>FOLELLI LEAGUE</div>
+        <div style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: 28, letterSpacing: 4, color: C.accent }}>TC FOLELLI LEAGUE</div>
         <div style={{ color: C.muted, fontSize: 13 }}>Connexion à la ligue…</div>
       </div>
     </>
@@ -1301,11 +1259,11 @@ export default function PadelTracker() {
             display: "flex", alignItems: "center", justifyContent: "center",
             boxShadow: `0 0 14px ${C.accent}44`
           }}>
-            <span style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: 22, color: "#080E0A", letterSpacing: 1, marginTop: -2 }}>F</span>
+            <span style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: 22, color: "#080E0A", letterSpacing: 1, marginTop: -2 }}>TC</span>
           </div>
           <div style={{ minWidth: 0 }}>
             <div style={{ display: "flex", alignItems: "baseline", gap: 6 }}>
-              <span style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: 26, letterSpacing: 2, color: C.text, lineHeight: 1 }}>FOLELLI</span>
+              <span style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: 26, letterSpacing: 2, color: C.text, lineHeight: 1 }}>TC FOLELLI</span>
               <span style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: 26, letterSpacing: 2, color: C.accent, lineHeight: 1 }}>LEAGUE</span>
             </div>
             <div style={{ fontSize: 9, color: C.muted, letterSpacing: 2.5, fontWeight: 700, marginTop: 2 }}>
@@ -1317,6 +1275,17 @@ export default function PadelTracker() {
               })()}
             </div>
           </div>
+        </div>
+
+        <div style={{ display: "none" }}>
+          {[["padel", "PADEL"], ["tennis", "🎾 TENNIS"]].map(([id, label]) => (
+            <button key={id} onClick={() => setSport(id)} style={{
+              flex: 1, padding: "8px 0", borderRadius: 8, fontSize: 12, fontWeight: 700, letterSpacing: 1.5,
+              border: `1px solid ${sport === id ? C.accent : C.border}`,
+              background: sport === id ? C.accent + "22" : "transparent",
+              color: sport === id ? C.accent : C.muted,
+            }}>{label}</button>
+          ))}
         </div>
 
         {flash && (
@@ -1370,15 +1339,15 @@ export default function PadelTracker() {
                 const aWin = aS > bS;
                 const real = m.superTieBreak ? m.sets.slice(0, -1) : m.sets;
                 const gA = real.reduce((s, x) => s + x.a, 0), gB = real.reduce((s, x) => s + x.b, 0);
-                const winners = aWin ? [m.a1, m.a2] : [m.b1, m.b2];
-                const losers = aWin ? [m.b1, m.b2] : [m.a1, m.a2];
+                const winners = aWin ? tm(m.a1, m.a2) : tm(m.b1, m.b2);
+                const losers = aWin ? tm(m.b1, m.b2) : tm(m.a1, m.a2);
                 const setsTxt = m.sets.map(s => aWin ? `${s.a}-${s.b}` : `${s.b}-${s.a}`).join(" · ");
                 return { diff: Math.abs(gA - gB), winners, losers, setsTxt };
               }).sort((a, b) => b.diff - a.diff);
               if (ms.length > 0) {
-                const lbl = m => `${pNameA(m.winners[0]).split(" ")[0]}/${pNameA(m.winners[1]).split(" ")[0]}`;
+                const lbl = m => teamLbl(pNameA, m.winners, "/", true);
                 pool.push({ icon: "💥", title: "Victoire la + nette", holder: lbl(ms[0]), value: `+${ms[0].diff} jeux`, color: C.green,
-                  top3: ms.slice(0, 3).map(m => [`${lbl(m)} vs ${pNameA(m.losers[0]).split(" ")[0]}/${pNameA(m.losers[1]).split(" ")[0]} — ${m.setsTxt}`, `+${m.diff}`]) });
+                  top3: ms.slice(0, 3).map(m => [`${lbl(m)} vs ${teamLbl(pNameA, m.losers, "/", true)} — ${m.setsTxt}`, `+${m.diff}`]) });
               }
             }
 
@@ -1432,8 +1401,8 @@ export default function PadelTracker() {
                   const aS = lm.sets.filter(s => s.a > s.b).length;
                   const bS = lm.sets.filter(s => s.b > s.a).length;
                   const aWin = aS > bS;
-                  const winners = aWin ? [lm.a1, lm.a2] : [lm.b1, lm.b2];
-                  const losers = aWin ? [lm.b1, lm.b2] : [lm.a1, lm.a2];
+                  const winners = aWin ? tm(lm.a1, lm.a2) : tm(lm.b1, lm.b2);
+                  const losers = aWin ? tm(lm.b1, lm.b2) : tm(lm.a1, lm.a2);
                   const setsTxt = lm.sets.map(s => aWin ? `${s.a}-${s.b}` : `${s.b}-${s.a}`).join(" · ");
                   const dateTxt = new Date(lm.date).toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
                   return (
@@ -1445,10 +1414,10 @@ export default function PadelTracker() {
                       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
                         <div style={{ flex: 1, minWidth: 0 }}>
                           <div style={{ fontSize: 13, fontWeight: 700, color: C.green }}>
-                            {pNameA(winners[0])} / {pNameA(winners[1])} <span style={{ fontSize: 11 }}>✓</span>
+                            {teamLbl(pNameA, winners)} <span style={{ fontSize: 11 }}>✓</span>
                           </div>
                           <div style={{ fontSize: 12, color: C.muted, marginTop: 3 }}>
-                            {pNameA(losers[0])} / {pNameA(losers[1])}
+                            {teamLbl(pNameA, losers)}
                           </div>
                         </div>
                         <div style={{ fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, fontSize: 18, color: C.text, flexShrink: 0, textAlign: "right" }}>
@@ -1797,7 +1766,7 @@ export default function PadelTracker() {
                       <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 2, color: C.muted, marginBottom: 8 }}>HISTORIQUE DU DUO</div>
                       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                         {[...selectedDuo.matchList].reverse().map((m, idx) => {
-                          const opps = m.isTeamA ? [m.b1, m.b2] : [m.a1, m.a2];
+                          const opps = m.isTeamA ? tm(m.b1, m.b2) : tm(m.a1, m.a2);
                           const displaySets = m.sets.map(s => m.isTeamA ? s : { a: s.b, b: s.a });
                           const dSets = displaySets.filter(s => s.a > s.b).length;
                           const oSets = displaySets.filter(s => s.b > s.a).length;
@@ -1807,7 +1776,7 @@ export default function PadelTracker() {
                               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                                 <div>
                                   <span style={{ fontSize: 11, fontWeight: 700, color: m.won ? C.green : C.red }}>{m.won ? "VICTOIRE" : "DÉFAITE"}</span>
-                                  <span style={{ fontSize: 11, color: C.muted }}> vs {pNameD(opps[0])} / {pNameD(opps[1])}</span>
+                                  <span style={{ fontSize: 11, color: C.muted }}> vs {teamLbl(pNameD, opps)}</span>
                                 </div>
                                 <span style={{ fontSize: 10, color: C.muted }}>{dateStr}</span>
                               </div>
@@ -1847,17 +1816,17 @@ export default function PadelTracker() {
 
             if (h2hA && h2hB && h2hA !== h2hB) {
               duels = sortedAsc.filter(m => {
-                const inA = [m.a1, m.a2].includes(h2hA);
-                const inB = [m.b1, m.b2].includes(h2hA);
-                const oppInA = [m.a1, m.a2].includes(h2hB);
-                const oppInB = [m.b1, m.b2].includes(h2hB);
+                const inA = tm(m.a1, m.a2).includes(h2hA);
+                const inB = tm(m.b1, m.b2).includes(h2hA);
+                const oppInA = tm(m.a1, m.a2).includes(h2hB);
+                const oppInB = tm(m.b1, m.b2).includes(h2hB);
                 return (inA && oppInB) || (inB && oppInA);
               });
               duels.forEach(m => {
                 const aSets = m.sets.filter(s => s.a > s.b).length;
                 const bSets = m.sets.filter(s => s.b > s.a).length;
                 const aWin = aSets > bSets;
-                const pAinA = [m.a1, m.a2].includes(h2hA);
+                const pAinA = tm(m.a1, m.a2).includes(h2hA);
                 const pAwon = (pAinA && aWin) || (!pAinA && !aWin);
                 if (pAwon) wA++; else wB++;
                 const real = m.superTieBreak ? m.sets.slice(0, -1) : m.sets;
@@ -1895,7 +1864,7 @@ export default function PadelTracker() {
               const last3 = duels.slice(-3).map(m => {
                 const aS = m.sets.filter(s => s.a > s.b).length;
                 const bS = m.sets.filter(s => s.b > s.a).length;
-                const pAinA = [m.a1, m.a2].includes(h2hA);
+                const pAinA = tm(m.a1, m.a2).includes(h2hA);
                 return (pAinA && aS > bS) || (!pAinA && bS > aS);
               });
               const recentA = last3.filter(Boolean).length;
@@ -1910,8 +1879,8 @@ export default function PadelTracker() {
             let togW = 0, togN = 0;
             if (h2hA && h2hB && h2hA !== h2hB) {
               sortedAsc.forEach(m => {
-                const bothA = [m.a1, m.a2].includes(h2hA) && [m.a1, m.a2].includes(h2hB);
-                const bothB = [m.b1, m.b2].includes(h2hA) && [m.b1, m.b2].includes(h2hB);
+                const bothA = tm(m.a1, m.a2).includes(h2hA) && tm(m.a1, m.a2).includes(h2hB);
+                const bothB = tm(m.b1, m.b2).includes(h2hA) && tm(m.b1, m.b2).includes(h2hB);
                 if (!bothA && !bothB) return;
                 const aS = m.sets.filter(s => s.a > s.b).length;
                 const bS = m.sets.filter(s => s.b > s.a).length;
@@ -1933,7 +1902,7 @@ export default function PadelTracker() {
             const last3Squares = duels.slice(-3).map(m => {
               const aS = m.sets.filter(s => s.a > s.b).length;
               const bS = m.sets.filter(s => s.b > s.a).length;
-              const pAinA = [m.a1, m.a2].includes(h2hA);
+              const pAinA = tm(m.a1, m.a2).includes(h2hA);
               return (pAinA && aS > bS) || (!pAinA && bS > aS);
             });
 
@@ -2069,8 +2038,8 @@ export default function PadelTracker() {
                       const aS = m.sets.filter(s => s.a > s.b).length;
                       const bS = m.sets.filter(s => s.b > s.a).length;
                       const aWin = aS > bS;
-                      const winners = aWin ? [m.a1, m.a2] : [m.b1, m.b2];
-                      const losers = aWin ? [m.b1, m.b2] : [m.a1, m.a2];
+                      const winners = aWin ? tm(m.a1, m.a2) : tm(m.b1, m.b2);
+                      const losers = aWin ? tm(m.b1, m.b2) : tm(m.a1, m.a2);
                       const setsTxt = m.sets.map(s => aWin ? `${s.a}-${s.b}` : `${s.b}-${s.a}`).join(" · ");
                       const dateStr = new Date(m.date).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
                       return (
@@ -2078,7 +2047,7 @@ export default function PadelTracker() {
                           <div style={{ fontSize: 10, color: C.accent, fontWeight: 700, letterSpacing: 1.5, marginBottom: 6 }}>💥 LE MATCH RÉFÉRENCE</div>
                           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
                             <div style={{ minWidth: 0 }}>
-                              <div style={{ fontSize: 12, fontWeight: 600 }}>{pName(winners[0]).split(" ")[0]}/{pName(winners[1]).split(" ")[0]} battent {pName(losers[0]).split(" ")[0]}/{pName(losers[1]).split(" ")[0]}</div>
+                              <div style={{ fontSize: 12, fontWeight: 600 }}>{teamLbl(pName, winners, "/", true)} battent {teamLbl(pName, losers, "/", true)}</div>
                               <div style={{ fontSize: 10, color: C.muted, marginTop: 2 }}>{dateStr} · le plus gros écart de la rivalité (+{ref.diff} jeux)</div>
                             </div>
                             <span style={{ fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, fontSize: 16, color: C.green, flexShrink: 0 }}>{setsTxt}</span>
@@ -2095,11 +2064,11 @@ export default function PadelTracker() {
                           const aSets = m.sets.filter(s => s.a > s.b).length;
                           const bSets = m.sets.filter(s => s.b > s.a).length;
                           const aWin = aSets > bSets;
-                          const pAinA = [m.a1, m.a2].includes(h2hA);
+                          const pAinA = tm(m.a1, m.a2).includes(h2hA);
                           const pAwin = (pAinA && aWin) || (!pAinA && !aWin);
                           const dateStr = new Date(m.date).toLocaleDateString("fr-FR", { day: "2-digit", month: "short", year: "numeric" });
-                          const pApartner = pAinA ? [m.a1, m.a2].find(x => x !== h2hA) : [m.b1, m.b2].find(x => x !== h2hA);
-                          const pBpartner = pAinA ? [m.b1, m.b2].find(x => x !== h2hB) : [m.a1, m.a2].find(x => x !== h2hB);
+                          const pApartner = pAinA ? tm(m.a1, m.a2).find(x => x !== h2hA) : tm(m.b1, m.b2).find(x => x !== h2hA);
+                          const pBpartner = pAinA ? tm(m.b1, m.b2).find(x => x !== h2hB) : tm(m.a1, m.a2).find(x => x !== h2hB);
                           const displaySets = m.sets.map(s => pAinA ? s : { a: s.b, b: s.a });
                           return (
                             <div key={m.id} style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 10, padding: 12 }}>
@@ -2154,8 +2123,8 @@ export default function PadelTracker() {
               const totalGamesB = realSetsR.reduce((s, x) => s + x.b, 0);
               const diff = Math.abs(totalGamesA - totalGamesB);
               const dateStr = new Date(m.date).toLocaleDateString("fr-FR", { day: "2-digit", month: "short" });
-              const winners = aWin ? [m.a1, m.a2] : [m.b1, m.b2];
-              const losers  = aWin ? [m.b1, m.b2] : [m.a1, m.a2];
+              const winners = aWin ? tm(m.a1, m.a2) : tm(m.b1, m.b2);
+              const losers  = aWin ? tm(m.b1, m.b2) : tm(m.a1, m.a2);
               const winnerGames = aWin ? totalGamesA : totalGamesB;
               const loserGames  = aWin ? totalGamesB : totalGamesA;
               return { ...m, aSets, bSets, aWin, totalGamesA, totalGamesB, diff, dateStr, winners, losers, winnerGames, loserGames };
@@ -2166,8 +2135,8 @@ export default function PadelTracker() {
             const upsets = matchStats.map((m, idx) => {
               const preSnap = idx > 0 ? snapshots[idx - 1] : null;
               const getElo = id => preSnap ? (preSnap[id] ?? ELO_START) : ELO_START;
-              const avgWinners = (getElo(m.winners[0]) + getElo(m.winners[1])) / 2;
-              const avgLosers = (getElo(m.losers[0]) + getElo(m.losers[1])) / 2;
+              const avgWinners = tm(...m.winners).reduce((s, id) => s + getElo(id), 0) / (tm(...m.winners).length || 1);
+              const avgLosers = tm(...m.losers).reduce((s, id) => s + getElo(id), 0) / (tm(...m.losers).length || 1);
               const eloGap = Math.round(avgLosers - avgWinners); // positif = surprise
               return { ...m, avgWinners: Math.round(avgWinners), avgLosers: Math.round(avgLosers), eloGap };
             }).filter(m => m.eloGap > 0).sort((a, b) => b.eloGap - a.eloGap);
@@ -2177,7 +2146,7 @@ export default function PadelTracker() {
             const streakStats = qualified3.map(p => {
               let curW = 0, curL = 0, maxW = 0, maxL = 0;
               sorted.forEach(m => {
-                const inA = [m.a1,m.a2].includes(p.id), inB = [m.b1,m.b2].includes(p.id);
+                const inA = tm(m.a1, m.a2).includes(p.id), inB = tm(m.b1, m.b2).includes(p.id);
                 if (!inA && !inB) return;
                 const aS = m.sets.filter(s=>s.a>s.b).length, bS = m.sets.filter(s=>s.b>s.a).length;
                 const won = (inA && aS>bS)||(inB && bS>aS);
@@ -2202,7 +2171,7 @@ export default function PadelTracker() {
               </div>
             );
 
-            const matchLabel = m => `${pName(m.winners[0])}/${pName(m.winners[1])} vs ${pName(m.losers[0])}/${pName(m.losers[1])}`;
+            const matchLabel = m => `${teamLbl(pName, m.winners, "/")} vs ${teamLbl(pName, m.losers, "/")}`;
             // Sets orientés du point de vue des vainqueurs (listés en premier dans matchLabel)
             const setsStr = m => m.sets.map(s => m.aWin ? `${s.a}-${s.b}` : `${s.b}-${s.a}`).join(" · ");
 
@@ -2253,8 +2222,8 @@ export default function PadelTracker() {
               if (!topId) return;
               const aS = m.sets.filter(s => s.a > s.b).length;
               const bS = m.sets.filter(s => s.b > s.a).length;
-              const winners = aS > bS ? [m.a1, m.a2] : [m.b1, m.b2];
-              const losers = aS > bS ? [m.b1, m.b2] : [m.a1, m.a2];
+              const winners = aS > bS ? tm(m.a1, m.a2) : tm(m.b1, m.b2);
+              const losers = aS > bS ? tm(m.b1, m.b2) : tm(m.a1, m.a2);
               if (losers.includes(topId)) winners.forEach(w => { if (regicide[w] !== undefined) regicide[w]++; });
             });
             const rRegicide = qualified3.filter(p => regicide[p.id] > 0).sort((a, b) => regicide[b.id] - regicide[a.id]);
@@ -2270,10 +2239,10 @@ export default function PadelTracker() {
             const giantStats = qualified3.map(p => {
               let w = 0, l = 0;
               sorted.forEach(m => {
-                const inA = [m.a1, m.a2].includes(p.id);
-                const inB = [m.b1, m.b2].includes(p.id);
+                const inA = tm(m.a1, m.a2).includes(p.id);
+                const inB = tm(m.b1, m.b2).includes(p.id);
                 if (!inA && !inB) return;
-                const opps = inA ? [m.b1, m.b2] : [m.a1, m.a2];
+                const opps = inA ? tm(m.b1, m.b2) : tm(m.a1, m.a2);
                 if (!opps.some(id => top3Ids.includes(id))) return;
                 const aS = m.sets.filter(s => s.a > s.b).length;
                 const bS = m.sets.filter(s => s.b > s.a).length;
@@ -2288,13 +2257,13 @@ export default function PadelTracker() {
 
             // Build record configs
             const matchRecords = [
-              rBiggestWin[0] && { icon: "💥", title: "Victoire la + nette", holder: `${pName(rBiggestWin[0].winners[0])} / ${pName(rBiggestWin[0].winners[1])}`, value: `+${rBiggestWin[0].diff} jeux`, color: C.green,
+              rBiggestWin[0] && { icon: "💥", title: "Victoire la + nette", holder: teamLbl(pName, rBiggestWin[0].winners), value: `+${rBiggestWin[0].diff} jeux`, color: C.green,
                 detail: <Top3 valueColor={C.green} entries={rBiggestWin.map(m => ({ label: `${matchLabel(m)} — ${setsStr(m)} (${m.dateStr})`, value: `+${m.diff}` }))} /> },
               rTightest[0] && { icon: "😅", title: "Match le + serré", holder: matchLabel(rTightest[0]), value: `±${rTightest[0].diff} jeux`, color: C.accent,
                 detail: <Top3 valueColor={C.accent} entries={rTightest.map(m => ({ label: `${matchLabel(m)} — ${setsStr(m)} (${m.dateStr})`, value: `±${m.diff}` }))} /> },
               rLongest[0] && { icon: "⏱️", title: "Match le + long", holder: matchLabel(rLongest[0]), value: `${rLongest[0].sets.length} sets`, color: C.textSub,
                 detail: <Top3 valueColor={C.textSub} entries={rLongest.map(m => ({ label: `${matchLabel(m)} — ${setsStr(m)} (${m.dateStr})`, value: `${m.sets.length} sets · ${m.totalGamesA + m.totalGamesB}j` }))} /> },
-              upsets[0] && { icon: "🎲", title: "Victoire surprise", holder: `${pName(upsets[0].winners[0])} / ${pName(upsets[0].winners[1])}`, value: `+${upsets[0].eloGap} ELO`, color: C.blue,
+              upsets[0] && { icon: "🎲", title: "Victoire surprise", holder: teamLbl(pName, upsets[0].winners), value: `+${upsets[0].eloGap} ELO`, color: C.blue,
                 detail: <Top3 valueColor={C.blue} entries={upsets.map(m => ({ label: `${matchLabel(m)} — ${setsStr(m)} (${m.dateStr}) · ELO ${m.avgWinners} vs ${m.avgLosers}`, value: `+${m.eloGap}` }))} /> },
             ].filter(Boolean);
 
@@ -2454,7 +2423,7 @@ export default function PadelTracker() {
             // ── Joueur du mois ──
             const monthlyAll = computeMonthly(players, matches);
             const monthKeys = Object.keys(monthlyAll).sort();
-            const nowMonth = new Date().toISOString().slice(0, 7);
+            const nowMonth = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; })();
             const currentRace = monthlyAll[nowMonth] || null;
             const pastMonths = monthKeys.filter(m => m < nowMonth).reverse();
             const monthLabel = m => {
@@ -2485,7 +2454,7 @@ export default function PadelTracker() {
                   const { monthly, quarters, years, pName: pn } = computePeriods(players, matches);
                   const noms = ["", "Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
                   const now = new Date();
-                  const nowMonth = now.toISOString().slice(0, 7);
+                  const nowMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
                   const nowQ = `${now.getFullYear()}-T${Math.floor(now.getMonth() / 3) + 1}`;
                   const nowYear = `${now.getFullYear()}`;
                   const qNames = { 1: "Hiver (janv→mars)", 2: "Printemps (avr→juin)", 3: "Été (juil→sept)", 4: "Automne (oct→déc)" };
@@ -2853,43 +2822,57 @@ export default function PadelTracker() {
                 </div>
               )}
 
-              {matchForm.a1 && matchForm.a2 && matchForm.b1 && matchForm.b2 && (() => {
+              {matchForm.a1 && matchForm.b1 && (soloMode || (matchForm.a2 && matchForm.b2)) && (() => {
                 const get = id => eloStats.find(p => p.id === id);
-                const a1s = get(matchForm.a1), a2s = get(matchForm.a2);
-                const b1s = get(matchForm.b1), b2s = get(matchForm.b2);
-                if (!a1s || !a2s || !b1s || !b2s) return null;
-                const avgA = Math.round((a1s.elo + a2s.elo) / 2);
-                const avgB = Math.round((b1s.elo + b2s.elo) / 2);
+                const soloF = soloMode;
+                const ta = tm(matchForm.a1, matchForm.a2).map(get), tb = tm(matchForm.b1, matchForm.b2).map(get);
+                if (ta.some(x => !x) || tb.some(x => !x)) return null;
+                const avgA = Math.round(ta.reduce((s, x) => s + x.elo, 0) / ta.length);
+                const avgB = Math.round(tb.reduce((s, x) => s + x.elo, 0) / tb.length);
                 const expA = eloExpected(avgA, avgB);
                 const aSetsF = matchForm.sets.filter(s => parseInt(s.a) > parseInt(s.b)).length;
                 const bSetsF = matchForm.sets.filter(s => parseInt(s.b) > parseInt(s.a)).length;
                 const totalF = aSetsF + bSetsF;
-                const kMultF = matchForm.superTieBreak ? 0.70 : totalF === 1 ? 0.70 : totalF === 2 ? 1.0 : 0.85;
-                const gainA = Math.round(K * kMultF * (1 - expA));
-                const gainB = Math.round(K * kMultF * expA);
+                const kMultF = (matchForm.superTieBreak ? 0.70 : totalF === 1 ? 0.70 : totalF === 2 ? 1.0 : 0.85) * (soloF && sport !== "tennis" ? 1.25 : 1);
+                const gainA = Math.round(kFor({ sport }, eloStats.find(s => s.id === matchForm.a1)?.played || 0) * kMultF * (1 - expA));
+                const gainB = Math.round(kFor({ sport }, eloStats.find(s => s.id === matchForm.b1)?.played || 0) * kMultF * expA);
                 return (
                   <div style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 8, padding: 12, fontSize: 12 }}>
                     <div style={{ color: C.muted, marginBottom: 6, fontWeight: 600, letterSpacing: 1, fontSize: 11 }}>APERÇU ELO (si 2-0)</div>
                     <div style={{ display: "flex", justifyContent: "space-between" }}>
-                      <span><b style={{ color: C.text }}>{pName(matchForm.a1)} / {pName(matchForm.a2)}</b> <span style={{ color: C.muted }}>moy. {avgA}</span></span>
+                      <span><b style={{ color: C.text }}>{tm(matchForm.a1, matchForm.a2).map(pName).join(" / ")}</b> <span style={{ color: C.muted }}>moy. {avgA}</span></span>
                       <span style={{ color: C.green }}>+{gainA} si win</span>
                     </div>
                     <div style={{ display: "flex", justifyContent: "space-between", marginTop: 4 }}>
-                      <span><b style={{ color: C.text }}>{pName(matchForm.b1)} / {pName(matchForm.b2)}</b> <span style={{ color: C.muted }}>moy. {avgB}</span></span>
+                      <span><b style={{ color: C.text }}>{tm(matchForm.b1, matchForm.b2).map(pName).join(" / ")}</b> <span style={{ color: C.muted }}>moy. {avgB}</span></span>
                       <span style={{ color: C.green }}>+{gainB} si win</span>
                     </div>
                   </div>
                 );
               })()}
 
+              {sport !== "tennis" && <div style={{ display: "flex", gap: 6 }}>
+                {[["double", "👥 2 vs 2"], ["solo", "🧍 1 vs 1"]].map(([id, label]) => (
+                  <button key={id} onClick={() => setMatchForm(f => ({ ...f, mode: id, ...(id === "solo" ? { a2: "", b2: "" } : {}) }))} style={{
+                    flex: 1, padding: "9px 0", borderRadius: 8, fontSize: 12, fontWeight: 700,
+                    border: `1px solid ${matchForm.mode === id ? C.accent : C.border}`,
+                    background: matchForm.mode === id ? C.accent + "18" : "transparent",
+                    color: matchForm.mode === id ? C.accent : C.muted,
+                  }}>{label}</button>
+                ))}
+              </div>}
+              {soloMode && sport !== "tennis" && (
+                <div style={{ fontSize: 11, color: C.muted, textAlign: "center" }}>Un match en simple compte pour le classement avec un poids ×1,25.</div>
+              )}
+
               <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 10, padding: 14 }}>
-                <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 2, color: C.accent, marginBottom: 10 }}>ÉQUIPE A</div>
+                <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 2, color: C.accent, marginBottom: 10 }}>{soloMode ? "JOUEUR A" : "ÉQUIPE A"}</div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                  {["a1", "a2"].map(field => (
+                  {(soloMode ? ["a1"] : ["a1", "a2"]).map(field => (
                     <select key={field} value={matchForm[field]} onChange={e => setMatchForm(f => ({ ...f, [field]: e.target.value }))}>
                       <option value="">— Joueur —</option>
                       {players.map(p => (
-                        <option key={p.id} value={p.id} disabled={[matchForm.a1, matchForm.a2, matchForm.b1, matchForm.b2].filter(x => x !== matchForm[field]).includes(p.id)}>
+                        <option key={p.id} value={p.id} disabled={tm(matchForm.a1, matchForm.a2, matchForm.b1, matchForm.b2).filter(x => x !== matchForm[field]).includes(p.id)}>
                           {p.name} ({eloStats.find(s => s.id === p.id)?.elo ?? ELO_START})
                         </option>
                       ))}
@@ -2901,13 +2884,13 @@ export default function PadelTracker() {
               <div style={{ textAlign: "center", fontFamily: "'Bebas Neue'", fontSize: 22, letterSpacing: 4, color: C.muted }}>VS</div>
 
               <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 10, padding: 14 }}>
-                <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 2, color: C.green, marginBottom: 10 }}>ÉQUIPE B</div>
+                <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 2, color: C.green, marginBottom: 10 }}>{soloMode ? "JOUEUR B" : "ÉQUIPE B"}</div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                  {["b1", "b2"].map(field => (
+                  {(soloMode ? ["b1"] : ["b1", "b2"]).map(field => (
                     <select key={field} value={matchForm[field]} onChange={e => setMatchForm(f => ({ ...f, [field]: e.target.value }))}>
                       <option value="">— Joueur —</option>
                       {players.map(p => (
-                        <option key={p.id} value={p.id} disabled={[matchForm.a1, matchForm.a2, matchForm.b1, matchForm.b2].filter(x => x !== matchForm[field]).includes(p.id)}>
+                        <option key={p.id} value={p.id} disabled={tm(matchForm.a1, matchForm.a2, matchForm.b1, matchForm.b2).filter(x => x !== matchForm[field]).includes(p.id)}>
                           {p.name} ({eloStats.find(s => s.id === p.id)?.elo ?? ELO_START})
                         </option>
                       ))}
@@ -2998,11 +2981,12 @@ export default function PadelTracker() {
                       <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
                         <span style={{ fontSize: 11, color: C.muted }}>{dateStr}</span>
                         {m.superTieBreak && <span style={{ fontSize: 10, fontWeight: 700, color: C.accent, background: C.accent + "18", border: `1px solid ${C.accent}44`, borderRadius: 4, padding: "1px 6px" }}>STB</span>}
+                        {isSolo(m) && sport !== "tennis" && <span style={{ fontSize: 10, fontWeight: 700, color: C.green, background: C.green + "18", border: `1px solid ${C.green}44`, borderRadius: 4, padding: "1px 6px" }}>1v1</span>}
                       </div>
                       {isAdmin && (
                         <div style={{ display: "flex", gap: 4, alignItems: "center" }}>
                           {editDateId === m.id ? (
-                            <input type="date" defaultValue={new Date(m.date).toISOString().slice(0, 10)}
+                            <input type="date" defaultValue={(() => { const d = new Date(m.date); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; })()}
                               onChange={e => { updateMatchDate(m.id, e.target.value); setEditDateId(null); }}
                               onBlur={() => setEditDateId(null)} autoFocus
                               style={{ fontSize: 11, padding: "2px 4px" }} />
@@ -3015,7 +2999,7 @@ export default function PadelTracker() {
                     </div>
                     <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                       <div style={{ flex: 1, textAlign: "right" }}>
-                        <span style={{ fontSize: 13, fontWeight: 600, color: aWin ? C.green : C.text }}>{pName(m.a1)} / {pName(m.a2)}</span>
+                        <span style={{ fontSize: 13, fontWeight: 600, color: aWin ? C.green : C.text }}>{tm(m.a1, m.a2).map(pName).join(" / ")}</span>
                         {aWin && <span style={{ marginLeft: 6 }}><Badge label="WIN" color={C.green} /></span>}
                       </div>
                       <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 4, minWidth: 80 }}>
@@ -3024,7 +3008,7 @@ export default function PadelTracker() {
                       </div>
                       <div style={{ flex: 1 }}>
                         {!aWin && <span style={{ marginRight: 6 }}><Badge label="WIN" color={C.green} /></span>}
-                        <span style={{ fontSize: 13, fontWeight: 600, color: !aWin ? C.green : C.text }}>{pName(m.b1)} / {pName(m.b2)}</span>
+                        <span style={{ fontSize: 13, fontWeight: 600, color: !aWin ? C.green : C.text }}>{tm(m.b1, m.b2).map(pName).join(" / ")}</span>
                       </div>
                     </div>
                     {m.note && <div style={{ marginTop: 8, fontSize: 12, color: C.muted, fontStyle: "italic" }}>{m.note}</div>}
@@ -3060,7 +3044,7 @@ export default function PadelTracker() {
                   </div>
                 )}
                 {isAdmin && cloudEmpty && (
-                  <button onClick={() => persist({ ...data })}
+                  <button onClick={() => { if (window.confirm("Publier les données par défaut ÉCRASERA la base en ligne. Continuer ?")) persist({ ...data }, true); }}
                     style={{ marginTop: 10, width: "100%", background: C.accent, color: "#080E0A", padding: "10px", fontSize: 13, fontWeight: 700 }}>
                     📤 Publier les données initiales sur le cloud
                   </button>
@@ -3068,9 +3052,19 @@ export default function PadelTracker() {
                 {syncing && <div style={{ fontSize: 11, color: C.accent, marginTop: 8 }}>⏳ Synchronisation…</div>}
                 {cloudError && <div style={{ fontSize: 11, color: C.red, marginTop: 8 }}>⚠️ Connexion au cloud impossible — données par défaut affichées.</div>}
               </div>
+              {isAdmin && sport === "tennis" && !allPlayers.some(p => p.tennisRank) && (
+                <button onClick={importTennis} style={{ background: C.accent, color: "#080E0A", padding: "12px 16px", fontWeight: 700 }}>
+                  📥 Importer les {TENNIS_IMPORT.length} joueurs de tennis
+                </button>
+              )}
               {isAdmin && (
                 <div style={{ display: "flex", gap: 8 }}>
                   <input placeholder="Nom du joueur" value={newPlayer} onChange={e => setNewPlayer(e.target.value)} onKeyDown={e => e.key === "Enter" && addPlayer()} />
+                  {sport === "tennis" && (
+                    <select value={newRank} onChange={e => setNewRank(e.target.value)} style={{ background: C.surface, color: C.text, border: `1px solid ${C.border}`, borderRadius: 8, padding: "0 6px" }}>
+                      {TENNIS_RANKS.map(r => <option key={r} value={r}>{r}</option>)}
+                    </select>
+                  )}
                   <button onClick={addPlayer} style={{ background: C.accent, color: "#080E0A", padding: "8px 16px", whiteSpace: "nowrap" }}>Ajouter</button>
                 </div>
               )}
@@ -3183,7 +3177,7 @@ export default function PadelTracker() {
           const { monthly, quarters, years } = computePeriods(players, matches);
           const noms = ["", "Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
           const now = new Date();
-          const nowMonth = now.toISOString().slice(0, 7);
+          const nowMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
           const nowQ = `${now.getFullYear()}-T${Math.floor(now.getMonth() / 3) + 1}`;
           const nowYear = `${now.getFullYear()}`;
           const titles = [];
