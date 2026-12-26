@@ -39,7 +39,7 @@ const css = `
 const uid = () => Math.random().toString(36).slice(2, 8);
 const ELO_START = 1000;
 const K = 32;
-const MIN_MATCHES = 3;
+const MIN_MATCHES = 2;
 
 // ─── Supabase (données partagées en ligne) ───────────────────────────────────
 const SUPABASE_URL = "https://xxjbhyxfkhxufisfuspk.supabase.co";
@@ -1624,7 +1624,7 @@ export default function PadelTracker() {
                       width: 14, height: 14, borderRadius: "50%", background: "#fff", transition: "left .2s" }} />
                   </div>
                   <span style={{ fontSize: 12, fontWeight: 600, color: showOnlyQualified ? C.accent : C.muted, whiteSpace: "nowrap" }}>
-                    Qualifiés (3+ matchs)
+                    Qualifiés ({MIN_MATCHES}+ matchs)
                   </span>
                 </div>
               </div>
@@ -1652,13 +1652,13 @@ export default function PadelTracker() {
                       style={{
                         display: "grid", gridTemplateColumns: "30px 1fr 46px 46px 58px", gap: 8, alignItems: "center",
                         background: glowColor ? `linear-gradient(135deg, ${glowColor}12, ${C.card})` : C.card,
-                        border: `1px solid ${glowColor ? glowColor + "55" : qualified ? C.border : C.border + "55"}`,
-                        borderRadius: 8, padding: "10px 12px", opacity: qualified ? 1 : 0.6, cursor: "pointer",
+                        border: `1px solid ${glowColor ? glowColor + "55" : C.border}`,
+                        borderRadius: 8, padding: "10px 12px", cursor: "pointer",
                         boxShadow: glowColor ? `0 0 12px ${glowColor}22, inset 0 0 20px ${glowColor}08` : "none",
                       }}>
-                      <Rank n={i + 1} qualified={qualified} />
+                      <Rank n={i + 1} qualified={true} />
                       <div style={{ minWidth: 0, overflow: "hidden" }}>
-                        <div style={{ fontSize: 13, fontWeight: 600, color: qualified ? C.text : C.muted }}>{p.name}{(() => { const rk = players.find(x => x.id === p.id)?.tennisRank; return rk ? <span style={{ marginLeft: 6, fontSize: 10, fontWeight: 700, color: C.accent, border: `1px solid ${C.accent}55`, borderRadius: 4, padding: "0 4px" }}>{rk}</span> : null; })()}</div>
+                        <div style={{ fontSize: 13, fontWeight: 600, color: C.text }}>{p.name}{(() => { const rk = players.find(x => x.id === p.id)?.tennisRank; return rk ? <span style={{ marginLeft: 6, fontSize: 10, fontWeight: 700, color: C.accent, border: `1px solid ${C.accent}55`, borderRadius: 4, padding: "0 4px" }}>{rk}</span> : null; })()}</div>
                         {(p.rankMove !== 0 && qualified) || p.played < MIN_MATCHES || p.streak >= 2 ? (
                           <div style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 2, flexWrap: "wrap" }}>
                             {p.rankMove !== 0 && qualified && (
@@ -1687,7 +1687,7 @@ export default function PadelTracker() {
                       <span style={{ textAlign: "center", fontSize: 12, fontWeight: 700, color: p.played > 0 ? (Math.round(p.wins/p.played*100) >= 60 ? C.green : Math.round(p.wins/p.played*100) >= 40 ? C.accent : C.red) : C.muted }}>
                         {p.played > 0 ? Math.round(p.wins/p.played*100) + "%" : "—"}
                       </span>
-                      <div style={{ textAlign: "right" }}><span style={{ fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, fontSize: 21, color: qualified ? C.accent : C.muted }}>
+                      <div style={{ textAlign: "right" }}><span style={{ fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, fontSize: 21, color: C.accent }}>
 {p.elo}
                       </span>
                       {(() => { const st = startOf(players.find(x => x.id === p.id)); const d = p.elo - st; return d !== 0 && p.played > 0 ? <div style={{ fontSize: 10, fontWeight: 700, color: d > 0 ? C.green : C.red }}>{d > 0 ? "+" : ""}{d}</div> : null; })()}
@@ -1699,7 +1699,7 @@ export default function PadelTracker() {
 
               {!showOnlyQualified && eloStats.some(p => p.played < MIN_MATCHES) && (
                 <p style={{ fontSize: 11, color: C.muted, textAlign: "center" }}>
-                  Les joueurs grisés ne sont pas encore qualifiés (3+ matchs).
+                  Les joueurs avec moins de {MIN_MATCHES} matchs ne sont pas encore qualifiés (affichés en bas de classement).
                 </p>
               )}
 
@@ -2246,7 +2246,7 @@ export default function PadelTracker() {
             }).filter(m => m.eloGap > 0).sort((a, b) => b.eloGap - a.eloGap);
 
             // Per-player max streaks
-            const qualified3 = eloStats.filter(p => p.played >= 3);
+            const qualified3 = eloStats.filter(p => p.played >= 2); // statistiques : 2 matchs minimum
             const streakStats = qualified3.map(p => {
               let curW = 0, curL = 0, maxW = 0, maxL = 0;
               sorted.forEach(m => {
@@ -2463,6 +2463,16 @@ export default function PadelTracker() {
 
             return (
               <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+                {playerRecords.length === 0 && (
+                  <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 12, padding: 18, textAlign: "center" }}>
+                    <div style={{ fontSize: 28 }}>📊</div>
+                    <div style={{ fontSize: 14, fontWeight: 700, marginTop: 6 }}>Pas encore de statistiques</div>
+                    <div style={{ fontSize: 12, color: C.muted, marginTop: 6, lineHeight: 1.5 }}>
+                      Les statistiques comptent les joueurs qui ont disputé au moins 2 matchs.<br />
+                      {qualified3.length} joueur{qualified3.length > 1 ? "s" : ""} qualifié{qualified3.length > 1 ? "s" : ""} pour l'instant.
+                    </div>
+                  </div>
+                )}
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
                   {playerRecords.map((r, i) => <Tile key={i} r={r} i={i} />)}
                 </div>
