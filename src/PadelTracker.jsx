@@ -196,6 +196,9 @@ const playsSport = (p, sport) => (p.sports || ["padel"]).includes(sport);
 const TENNIS_RANKS = ["NC","40","30/5","30/4","30/3","30/2","30/1","30","15/5","15/4","15/3","15/2","15/1","15","5/6","4/6","3/6","2/6","1/6","0"];
 const tennisStartElo = rank => { const i = TENNIS_RANKS.indexOf(rank); return i < 0 ? 820 : 820 + 30 * i; }; // 30 pts par échelon, 30/1 = 1000 (tennis uniquement)
 
+// Coefficient de format : le gagnant garde ×1 (2-0 ou 2-1), le perdant perd ×1 sur un 2-0 et moins sur un 2-1 (×0.85)
+const fmtMult = (m, total, won) => (m.superTieBreak || total === 1) ? 0.70 : (won ? 1.0 : (total === 2 ? 1.0 : 0.85));
+
 function computeElo(players, matches) {
   const ratings = {};
   const played = {};
@@ -212,7 +215,7 @@ function computeElo(players, matches) {
     const aWin = aSets > bSets;
     // 1-0 → ×0.70 | 2-0 → ×1.0 | 2-1 → ×0.85 | 1-1 STB → ×0.70
     const totalSetsPlayed = aSets + bSets;
-    const kMult = (m.superTieBreak ? 0.70 : totalSetsPlayed === 1 ? 0.70 : totalSetsPlayed === 2 ? 1.0 : 0.85) * soloMult(m);
+    const kMultOf = won => fmtMult(m, totalSetsPlayed, won) * soloMult(m);
 
     const teamA = tm(m.a1, m.a2).filter(id => ratings[id] !== undefined);
     const teamB = tm(m.b1, m.b2).filter(id => ratings[id] !== undefined);
@@ -225,13 +228,13 @@ function computeElo(players, matches) {
     const newRatings = { ...ratings };
 
     teamA.forEach(id => {
-      const delta = Math.round(kFor(m, played[id] || 0) * kMult * (scoreA - expA));
+      const delta = Math.round(kFor(m, played[id] || 0) * kMultOf(aWin) * (scoreA - expA));
       newRatings[id] = ratings[id] + delta;
       played[id] = (played[id] || 0) + 1;
       history[id].push({ after: newRatings[id], matchId: m.id, delta });
     });
     teamB.forEach(id => {
-      const delta = Math.round(kFor(m, played[id] || 0) * kMult * (scoreB - expB));
+      const delta = Math.round(kFor(m, played[id] || 0) * kMultOf(!aWin) * (scoreB - expB));
       newRatings[id] = ratings[id] + delta;
       played[id] = (played[id] || 0) + 1;
       history[id].push({ after: newRatings[id], matchId: m.id, delta });
@@ -388,15 +391,15 @@ function computeElo(players, matches) {
       const bSets = m.sets.filter(s => s.b > s.a).length;
       const aWin = aSets > bSets;
       const totalSetsPlayed = aSets + bSets;
-      const kMult = (m.superTieBreak ? 0.70 : totalSetsPlayed === 1 ? 0.70 : totalSetsPlayed === 2 ? 1.0 : 0.85) * soloMult(m);
+      const kMultOf = won => fmtMult(m, totalSetsPlayed, won) * soloMult(m);
       const tA = tm(m.a1, m.a2).filter(id => prevRatings[id] !== undefined);
       const tB = tm(m.b1, m.b2).filter(id => prevRatings[id] !== undefined);
       const avgA = tA.reduce((s, id) => s + prevRatings[id], 0) / (tA.length || 1);
       const avgB = tB.reduce((s, id) => s + prevRatings[id], 0) / (tB.length || 1);
       const expA = 1 / (1 + Math.pow(10, (avgB - avgA) / 400));
       const nr = { ...prevRatings };
-      tA.forEach(id => { nr[id] = prevRatings[id] + Math.round(kFor(m, pc[id] || 0) * kMult * ((aWin ? 1 : 0) - expA)); });
-      tB.forEach(id => { nr[id] = prevRatings[id] + Math.round(kFor(m, pc[id] || 0) * kMult * ((aWin ? 0 : 1) - (1 - expA))); });
+      tA.forEach(id => { nr[id] = prevRatings[id] + Math.round(kFor(m, pc[id] || 0) * kMultOf(aWin) * ((aWin ? 1 : 0) - expA)); });
+      tB.forEach(id => { nr[id] = prevRatings[id] + Math.round(kFor(m, pc[id] || 0) * kMultOf(!aWin) * ((aWin ? 0 : 1) - (1 - expA))); });
       [...tA, ...tB].forEach(id => { pc[id] = (pc[id] || 0) + 1; });
       Object.assign(prevRatings, nr);
     });
@@ -498,13 +501,13 @@ function computeYearTrophies(players, matches, year) {
     const aS = m.sets.filter(s => s.a > s.b).length;
     const bS = m.sets.filter(s => s.b > s.a).length;
     const aWin = aS > bS; const total = aS + bS;
-    const kM = (m.superTieBreak ? 0.70 : (total === 1 ? 0.70 : (total === 2 ? 1.0 : 0.85))) * soloMult(m);
+    const kMo = won => fmtMult(m, total, won) * soloMult(m);
     const tAx = tm(m.a1, m.a2), tBx = tm(m.b1, m.b2);
     const avgA = tAx.reduce((s, id) => s + ratings[id], 0) / (tAx.length || 1);
     const avgB = tBx.reduce((s, id) => s + ratings[id], 0) / (tBx.length || 1);
     const eA = 1 / (1 + Math.pow(10, (avgB - avgA) / 400));
-    const dA = Math.round(kFor(m, eloAtMatch[tAx[0]]?.length || 0) * kM * ((aWin ? 1 : 0) - eA));
-    const dB = Math.round(kFor(m, eloAtMatch[tBx[0]]?.length || 0) * kM * ((aWin ? 0 : 1) - (1 - eA)));
+    const dA = Math.round(kFor(m, eloAtMatch[tAx[0]]?.length || 0) * kMo(aWin) * ((aWin ? 1 : 0) - eA));
+    const dB = Math.round(kFor(m, eloAtMatch[tBx[0]]?.length || 0) * kMo(!aWin) * ((aWin ? 0 : 1) - (1 - eA)));
     const y = seasonOfDate(m.date);
     tm(m.a1, m.a2).forEach(id => { eloAtMatch[id].push({ before: ratings[id], after: ratings[id] + dA, year: y }); ratings[id] += dA; });
     tm(m.b1, m.b2).forEach(id => { eloAtMatch[id].push({ before: ratings[id], after: ratings[id] + dB, year: y }); ratings[id] += dB; });
@@ -607,14 +610,14 @@ function computeMonthly(players, matches) {
     const bS = m.sets.filter(s => s.b > s.a).length;
     const aWin = aS > bS;
     const total = aS + bS;
-    const kM = (m.superTieBreak ? 0.70 : total === 1 ? 0.70 : total === 2 ? 1.0 : 0.85) * soloMult(m);
+    const kMo = won => fmtMult(m, total, won) * soloMult(m);
     const tA = tm(m.a1, m.a2).filter(id => ratings[id] !== undefined);
     const tB = tm(m.b1, m.b2).filter(id => ratings[id] !== undefined);
     const avgA = tA.reduce((s, id) => s + ratings[id], 0) / (tA.length || 1);
     const avgB = tB.reduce((s, id) => s + ratings[id], 0) / (tB.length || 1);
     const expA = 1 / (1 + Math.pow(10, (avgB - avgA) / 400));
-    const dA = Math.round(kFor(m, mcnt[tA[0]] || 0) * kM * ((aWin ? 1 : 0) - expA));
-    const dB = Math.round(kFor(m, mcnt[tB[0]] || 0) * kM * ((aWin ? 0 : 1) - (1 - expA)));
+    const dA = Math.round(kFor(m, mcnt[tA[0]] || 0) * kMo(aWin) * ((aWin ? 1 : 0) - expA));
+    const dB = Math.round(kFor(m, mcnt[tB[0]] || 0) * kMo(!aWin) * ((aWin ? 0 : 1) - (1 - expA)));
     [...tA, ...tB].forEach(id => { mcnt[id] = (mcnt[id] || 0) + 1; });
     const real = m.superTieBreak ? m.sets.slice(0, -1) : m.sets;
     const gA = real.reduce((s, x) => s + x.a, 0);
@@ -1713,7 +1716,7 @@ export default function PadelTracker() {
                     </div>
                     <div style={{ fontSize: 13, color: C.textSub, lineHeight: 1.8 }}>
                       <b style={{ color: C.text }}>ELO</b> — chaque joueur démarre selon son <b>rang FFT</b> : 30 pts par échelon, 30/1 = 1000 (NC = 820, 30 = 1030, 15/3 = 1120, 15/1 = 1180). Le rang ne sert qu'au départ : ensuite seuls les résultats font bouger l'ELO. On gagne ou on perd des points selon le résultat et l'écart avec l'adversaire (K=32). Battre un mieux classé rapporte plus, battre un moins bien classé rapporte moins.<br/>
-                      <b style={{ color: C.text }}>Multiplicateurs</b> — 2 sets secs : ×1.0 · 3 sets : ×0.85 · super tie-break : ×0.70 · 1 set : ×0.70. Matchs en simple uniquement.<br/>
+                      <b style={{ color: C.text }}>Multiplicateurs</b> — le gagnant garde ×1 (2-0 ou 2-1) · le perdant perd ×1 sur un 2-0 et ×0,85 sur un 2-1 · match en 1 set : ×0,70 pour les deux. Matchs en simple uniquement.<br/>
                       <b style={{ color: C.text }}>Qualification</b> — minimum {MIN_MATCHES} matchs joués pour être classé.<br/>
                       <b style={{ color: C.text }}>Badges</b> — rang FFT à côté du nom · petit chiffre sous l'ELO = points gagnés ou perdus depuis le départ · ▲▼ places gagnées/perdues au dernier match · 🔥 série de victoires · ❄️ série de défaites.
                     </div>
@@ -2955,13 +2958,13 @@ export default function PadelTracker() {
                 const aSetsF = matchForm.sets.filter(s => parseInt(s.a) > parseInt(s.b)).length;
                 const bSetsF = matchForm.sets.filter(s => parseInt(s.b) > parseInt(s.a)).length;
                 const totalF = aSetsF + bSetsF;
-                const kMultF = (matchForm.superTieBreak ? 0.70 : totalF === 1 ? 0.70 : totalF === 2 ? 1.0 : 0.85) * (soloF && sport !== "tennis" ? 1.25 : 1);
-                const kA = kFor({ sport }, 0) * kMultF;
-                const winA = Math.round(kA * (1 - expA)), lossA = Math.round(kA * expA);
-                const winB = Math.round(kA * expA), lossB = Math.round(kA * (1 - expA));
+                const kBase = kFor({ sport }, 0);
+                const winA = Math.round(kBase * (1 - expA)), lossA = Math.round(kBase * 1.0 * expA);
+                const winB = Math.round(kBase * expA), lossB = Math.round(kBase * 1.0 * (1 - expA));
+                const lossA21 = Math.round(kBase * 0.85 * expA), lossB21 = Math.round(kBase * 0.85 * (1 - expA));
                 const pA = Math.round(expA * 100);
                 const rk = id => players.find(p => p.id === id)?.tennisRank;
-                const Line = ({ ids, avg, win, loss, pct }) => (
+                const Line = ({ ids, avg, win, loss, loss21, pct }) => (
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 6, gap: 8 }}>
                     <span style={{ minWidth: 0 }}>
                       <b style={{ color: C.text }}>{ids.map(pName).join(" / ")}</b>{rk(ids[0]) && <span style={{ marginLeft: 6, fontSize: 9, fontWeight: 700, color: C.muted, border: `1px solid ${C.border}`, borderRadius: 3, padding: "0 3px" }}>{rk(ids[0])}</span>}
@@ -2969,15 +2972,15 @@ export default function PadelTracker() {
                     </span>
                     <span style={{ flexShrink: 0, textAlign: "right" }}>
                       <b style={{ color: C.accent, fontSize: 14 }}>{pct}%</b>
-                      <span style={{ color: C.green }}> +{win}</span><span style={{ color: C.muted }}> / </span><span style={{ color: C.red }}>−{loss}</span>
+                      <span style={{ color: C.green }}> +{win}</span><span style={{ color: C.muted }}> / </span><span style={{ color: C.red }}>−{loss}</span><span style={{ color: C.muted, fontSize: 10 }}> (−{loss21} si 2-1)</span>
                     </span>
                   </div>
                 );
                 return (
                   <div style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 8, padding: 12, fontSize: 12 }}>
-                    <div style={{ color: C.muted, fontWeight: 600, letterSpacing: 1, fontSize: 11 }}>PRÉVISION · chance de victoire et ELO (si 2-0)</div>
-                    <Line ids={tm(matchForm.a1, matchForm.a2)} avg={avgA} win={winA} loss={lossA} pct={pA} />
-                    <Line ids={tm(matchForm.b1, matchForm.b2)} avg={avgB} win={winB} loss={lossB} pct={100 - pA} />
+                    <div style={{ color: C.muted, fontWeight: 600, letterSpacing: 1, fontSize: 11 }}>PRÉVISION · chance de victoire et ELO en jeu</div>
+                    <Line ids={tm(matchForm.a1, matchForm.a2)} avg={avgA} win={winA} loss={lossA} loss21={lossA21} pct={pA} />
+                    <Line ids={tm(matchForm.b1, matchForm.b2)} avg={avgB} win={winB} loss={lossB} loss21={lossB21} pct={100 - pA} />
                   </div>
                 );
               })()}
