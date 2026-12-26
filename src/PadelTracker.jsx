@@ -1,18 +1,19 @@
 import { useState, useEffect, useRef } from "react";
 
 const C = {
-  bg:      "#080E0A",
-  surface: "#111A12",
-  card:    "#1A2B1C",
-  border:  "#2c3d27",
-  accent:  "#c8a84b",
+  bg:      "#101010",
+  surface: "#1a1a1a",
+  card:    "#222222",
+  border:  "#333333",
+  accent:  "#E9F555",   // jaune fluo du TC Folelli
   green:   "#52D17C",
-  red:     "#c0392b",
-  muted:   "#6b7f63",
-  text:    "#e8ead4",
-  textSub: "#9aab8a",
-  blue:    "#C4623A",
+  red:     "#ff6b6b",
+  muted:   "#9a9a9a",
+  text:    "#ffffff",
+  textSub: "#c9c9c9",
+  blue:    "#7FB7FF",
 };
+const LOGO_SRC = "data:image/png;base64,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X/3qV+W3vvUtWSwW5datW2UoFJq81/r166Vt2/J3v/vdYZpjOiSvBNgpp5zyMkuXLtum69MP2O233y49z5PZbFbOnTtX1tfXywcffFDed999srq6+k3S9XYvVrrm+eefPwn61VdfLVVVlbquH6aW3q16Kt171apVsrOzc1Lyjj/+eOn3++Xjjz8upZTypptukt/97nellFKOjY3JvXv3Std15djYmGxpaZl8vnvvvVdKKeXFF1982DNPp4SdfPLJ7x9g//iP/yillLK3t1c2NTW96SVKHVZfXy+PO+64t33B0nennXaadBxHuq77njtmKi0v3busrEzu27dPSillT0+P/Nd//VcZi8XkjTfeKKWU8oc//KEE5Jo1a+SOHTsm1aGUUv7617+eZKNnnnmm9DxPvvbaazIQCBw2AA3DmDbANm3a9LI2nRPcqa2UnxcMBolEIpNsqhQS8TyPhoYGbrzxRh544AFefvnld/QshMNhVFWd9Mi/l3Ykr30ul+PHP/4x5eXl/OxnP+PgwYOEw2E+8YlP8OCDD3LDDTcA8Oqrr7J+/XoWL17MzJkzSaVSPPPMM1iWRTgc5qtf/SpSSr7yla9QKBQOm7jffvvtCCG45pprsCzrmLwnUkqOScKm2qDSSCqN+C984QtSSild15Wnn3765Hel8ysrK+U999wjt2/fLufNm/e2BKT0+cqVK+W2bdtkf3+/3Lhx47smLe+FMPn9frljxw45MjIif/KTn8jzzz9fNjQ0vElSdF2XgPzc5z4npZTyxhtvnHzHUh98+tOfllJKef/990tN0w5zIhyNhJ1wwgnvXSUeyZh++MMflmecccZhL/LhD394kiB86UtfmjTyJWJwyy23SCmlfPHFF2Vzc/Pb2rHS56FQSC5fvlzOmTPnTedP9aqoqjJ5n3fyTkwlKqVzFi1aJH/wgx/I++67T37961+X559/vmxubpaBQEDqun6Y96RYLB4GSInILF26VMbjcZlIJOTcuXOPaXCVAFu/fv3R2bCpoH32s5+Vd999t6yrqzuMeS1cuFD29/dLKaV8+OGHpaqqk9996lOfkoVCQUop5U9/+tPJDn0nsjD1+6nM8CgSXQ7//F0yudJvy8rK5NVXXy1TqZTcv3//5BShRIDKysomScu11147CVYoFJKXXXaZ/PrXvz45sN8NQTpqwEKh0OS8R1VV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";
 
 const css = `
   @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Rajdhani:wght@600;700&family=Inter:wght@400;500;600&display=swap');
@@ -20,9 +21,10 @@ const css = `
   body { background: ${C.bg}; color: ${C.text}; font-family: 'Inter', sans-serif; min-height: 100vh; }
   ::-webkit-scrollbar { width: 6px; } ::-webkit-scrollbar-thumb { background: #2c3d27; border-radius: 3px; }
   input, select { background: #111A12; border: 1px solid #2c3d27; color: #e8ead4; border-radius: 6px; padding: 8px 12px; font-size: 14px; outline: none; width: 100%; }
-  input:focus, select:focus { border-color: #c8a84b; }
+  input:focus, select:focus { border-color: #E9F555; }
   button { cursor: pointer; border: none; font-family: 'Inter', sans-serif; font-weight: 600; border-radius: 6px; transition: all .15s; }
-  @keyframes crownGlow { 0%,100% { box-shadow: 0 0 8px #c8a84b33; } 50% { box-shadow: 0 0 20px #c8a84b88; } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes crownGlow { 0%,100% { box-shadow: 0 0 8px #E9F55533; } 50% { box-shadow: 0 0 20px #E9F55588; } }
   .crown-glow { animation: crownGlow 2.5s ease-in-out infinite; }
   @keyframes slideUpM { from { transform: translateY(100%); } to { transform: translateY(0); } }
   .slide-up { animation: popIn .22s cubic-bezier(.2,.8,.3,1) both; }
@@ -437,7 +439,51 @@ function computeElo(players, matches) {
 // Trimestres calendaires : T1 janv-mars, T2 avr-juin, T3 juil-sept, T4 oct-déc
 // Trophées de l'année : Attaquant (jeux gagnés/set), Défenseur (jeux encaissés/set), Progression
 // Seuil 5 matchs/an pour Attaquant & Défenseur. Progression 2026 : départ = ELO au 3e match (éligible dès 4 matchs).
+// ─── Périodes de saison : "mois" du 21 au 21, saison de 12 mois à partir du 21 décembre ───
+const periodKeyOf = date => {
+  const d = new Date(date);
+  let y = d.getFullYear(), mo = d.getMonth() + 1;
+  if (d.getDate() < 21) { mo--; if (mo === 0) { mo = 12; y--; } }
+  return `${y}-${String(mo).padStart(2, "0")}`;
+};
+const seasonOfPeriod = key => { const [y, mo] = key.split("-").map(Number); return String(mo >= 12 ? y : y - 1); };
+const seasonOfDate = date => seasonOfPeriod(periodKeyOf(date));
+const seasonLabel = s => `${s}-${String(Number(s) + 1).slice(2)}`;
+const MOIS_COURTS = ["", "janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+const periodEnd = key => { const [y, mo] = key.split("-").map(Number); return new Date(y, mo, 21); }; // 21 du mois suivant
+const periodRangeLabel = key => { const [y, mo] = key.split("-").map(Number); const nx = mo === 12 ? 1 : mo + 1; return `${MOIS_COURTS[mo]} → ${MOIS_COURTS[nx]} ${mo === 12 ? y + 1 : y}`; };
+
+// ─── Extras tennis pour l'Accueil ───
+function tennisExtras(players, matches) {
+  const sorted = [...matches].map((m, i) => ({ ...m, _i: i })).sort((a, b) => new Date(a.date) - new Date(b.date) || a._i - b._i);
+  const third = {}, seven = {}, cur = {}, best = {}, duelMap = {}, bagF = {}, bagA = {};
+  players.forEach(p => { third[p.id] = 0; seven[p.id] = 0; cur[p.id] = 0; best[p.id] = 0; bagF[p.id] = 0; bagA[p.id] = 0; });
+  sorted.forEach(m => {
+    const aS = m.sets.filter(s => s.a > s.b).length, bS = m.sets.filter(s => s.b > s.a).length;
+    const aWin = aS > bS;
+    const W = aWin ? tm(m.a1, m.a2) : tm(m.b1, m.b2), L = aWin ? tm(m.b1, m.b2) : tm(m.a1, m.a2);
+    if (m.sets.length >= 3) W.forEach(id => { if (third[id] !== undefined) third[id]++; });
+    (m.superTieBreak ? m.sets.slice(0, -1) : m.sets).forEach(s => {
+      const hi = Math.max(s.a, s.b), lo = Math.min(s.a, s.b);
+      if (hi === 6 && lo === 0) { (s.a > s.b ? tm(m.a1, m.a2) : tm(m.b1, m.b2)).forEach(id => { if (bagF[id] !== undefined) bagF[id]++; }); (s.a > s.b ? tm(m.b1, m.b2) : tm(m.a1, m.a2)).forEach(id => { if (bagA[id] !== undefined) bagA[id]++; }); }
+      if (hi === 7 && (lo === 5 || lo === 6)) (s.a > s.b ? tm(m.a1, m.a2) : tm(m.b1, m.b2)).forEach(id => { if (seven[id] !== undefined) seven[id]++; });
+    });
+    W.forEach(id => { if (cur[id] !== undefined) { cur[id]++; best[id] = Math.max(best[id], cur[id]); } });
+    L.forEach(id => { if (cur[id] !== undefined) cur[id] = 0; });
+    const A = tm(m.a1, m.a2)[0], B = tm(m.b1, m.b2)[0];
+    if (A && B) {
+      const [x, y] = A < B ? [A, B] : [B, A];
+      const k = x + "|" + y;
+      if (!duelMap[k]) duelMap[k] = { x, y, n: 0, wx: 0, wy: 0 };
+      duelMap[k].n++;
+      if ((aWin ? A : B) === x) duelMap[k].wx++; else duelMap[k].wy++;
+    }
+  });
+  return { third, seven, best, bagF, bagA, duels: Object.values(duelMap) };
+}
+
 function computeYearTrophies(players, matches, year) {
+  year = String(year);
   const sorted = [...matches].map((m, i) => ({ ...m, _i: i }))
     .sort((a, b) => new Date(a.date) - new Date(b.date) || a._i - b._i);
 
@@ -459,7 +505,7 @@ function computeYearTrophies(players, matches, year) {
     const eA = 1 / (1 + Math.pow(10, (avgB - avgA) / 400));
     const dA = Math.round(kFor(m, eloAtMatch[tAx[0]]?.length || 0) * kM * ((aWin ? 1 : 0) - eA));
     const dB = Math.round(kFor(m, eloAtMatch[tBx[0]]?.length || 0) * kM * ((aWin ? 0 : 1) - (1 - eA)));
-    const y = new Date(m.date).getFullYear();
+    const y = seasonOfDate(m.date);
     tm(m.a1, m.a2).forEach(id => { eloAtMatch[id].push({ before: ratings[id], after: ratings[id] + dA, year: y }); ratings[id] += dA; });
     tm(m.b1, m.b2).forEach(id => { eloAtMatch[id].push({ before: ratings[id], after: ratings[id] + dB, year: y }); ratings[id] += dB; });
   });
@@ -468,7 +514,7 @@ function computeYearTrophies(players, matches, year) {
   const stat = {};
   players.forEach(p => { stat[p.id] = { gW: 0, gL: 0, sets: 0, played: 0 }; });
   sorted.forEach(m => {
-    if (new Date(m.date).getFullYear() !== year) return;
+    if (seasonOfDate(m.date) !== year) return;
     const real = m.superTieBreak ? m.sets.slice(0, -1) : m.sets;
     [[m.a1, "A"], [m.a2, "A"], [m.b1, "B"], [m.b2, "B"]].forEach(([id, team]) => {
       if (!stat[id]) return;
@@ -497,16 +543,9 @@ function computeYearTrophies(players, matches, year) {
     const ms = eloAtMatch[id].filter(e => e.year === year);
     if (ms.length === 0) return null;
     const careerThisYearCount = ms.length;
-    let base;
-    if (year === 2026) {
-      // départ = ELO au 3e match (before), éligible dès le 4e match de carrière
-      const all = eloAtMatch[id];
-      if (all.length < 4) return null;
-      base = all[2].before; // ELO avant le 3e match = point de départ
-    } else {
-      // départ = ELO au 1er janvier = before du 1er match de l'année
-      base = ms[0].before;
-    }
+    // base = ELO avant le 1er match de la saison (= ELO de départ FFT pour la 1re saison)
+    if (ms.length < MIN_MATCHES) return null;
+    const base = ms[0].before;
     const current = eloAtMatch[id][eloAtMatch[id].length - 1].after;
     return { id, name: pName(id), val: current - base, played: careerThisYearCount };
   }).filter(Boolean).sort((a, b) => b.val - a.val || b.played - a.played);
@@ -529,7 +568,6 @@ function computePeriods(players, matches) {
     if (kept.length > 0) monthly[month] = kept;
   });
 
-  const quarterOf = m => Math.floor((parseInt(m.split("-")[1]) - 1) / 3) + 1;
 
   const aggregate = keyFn => {
     const buckets = {}; // periodKey -> playerId -> cumulScore
@@ -550,8 +588,8 @@ function computePeriods(players, matches) {
     return result;
   };
 
-  const quarters = aggregate(m => `${m.split("-")[0]}-T${quarterOf(m)}`);
-  const years = aggregate(m => m.split("-")[0]);
+  const quarters = {};
+  const years = aggregate(m => seasonOfPeriod(m));
 
   return { monthly, quarters, years, pName };
 }
@@ -564,7 +602,7 @@ function computeMonthly(players, matches) {
   const monthly = {}; // month -> playerId -> stats
 
   sorted.forEach(m => {
-    const month = (() => { const d = new Date(m.date); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; })();
+    const month = periodKeyOf(m.date);
     const aS = m.sets.filter(s => s.a > s.b).length;
     const bS = m.sets.filter(s => s.b > s.a).length;
     const aWin = aS > bS;
@@ -601,7 +639,7 @@ function computeMonthly(players, matches) {
       .filter(([, s]) => s.played >= 2)
       .map(([id, s]) => {
         const pct = (s.gW + s.gL) > 0 ? (s.gW / (s.gW + s.gL)) * 100 : 50;
-        const score = s.dElo + 3 * s.wins + (pct - 50) / 2;
+        const score = s.dElo + 5 * s.wins + (pct - 50) / 2;
         return { id, score: Math.round(score * 10) / 10, dElo: s.dElo, wins: s.wins, played: s.played, pct: Math.round(pct) };
       })
       .sort((a, b) => b.score - a.score || b.dElo - a.dElo || b.pct - a.pct);
@@ -706,7 +744,7 @@ function CountUp({ target }) {
 }
 
 function Rank({ n, qualified }) {
-  const colors = ["#c8a84b", "#9eaebd", "#c07a3a"];
+  const colors = ["#E9F555", "#9eaebd", "#c07a3a"];
   const bg = colors[n - 1] || C.border;
   return (
     <span style={{
@@ -797,7 +835,7 @@ function SetScore({ sets }) {
 }
 
 // ─── Player detail modal ──────────────────────────────────────────────────────
-function PlayerModal({ player, qualifiedOnly, monthTitles, calCount, onClose }) {
+function PlayerModal({ player, qualifiedOnly, monthTitles, info, extras, onClose }) {
   const [selPoint, setSelPoint] = useState(null);
   useEffect(() => { setSelPoint(null); }, [player]);
   if (!player) return null;
@@ -828,7 +866,7 @@ function PlayerModal({ player, qualifiedOnly, monthTitles, calCount, onClose }) 
           <button onClick={onClose} style={{ background: C.border, color: C.muted, padding: "4px 10px", fontSize: 13 }}>✕</button>
         </div>
         <div style={{ fontSize: 11, color: C.muted, marginBottom: 14 }}>
-          {player.currentRank ? `#${player.currentRank} du classement · ` : ""}{player.played} match{player.played > 1 ? "s" : ""} joué{player.played > 1 ? "s" : ""}
+          {info?.tennisRank ? `${info.tennisRank} · ` : ""}{player.currentRank ? `#${player.currentRank} du classement · ` : ""}{player.played} match{player.played > 1 ? "s" : ""} joué{player.played > 1 ? "s" : ""}
         </div>
 
         {/* ── 3 stats clés ── */}
@@ -836,6 +874,7 @@ function PlayerModal({ player, qualifiedOnly, monthTitles, calCount, onClose }) 
           <div style={{ background: `linear-gradient(135deg, ${C.accent}14, ${C.surface})`, border: `1px solid ${C.accent}44`, borderRadius: 10, padding: "12px 8px", textAlign: "center" }}>
             <div style={{ fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, fontSize: 30, color: C.accent, lineHeight: 1 }}><CountUp target={player.elo} /></div>
             <div style={{ fontSize: 9, color: C.muted, marginTop: 4, letterSpacing: 1 }}>ELO</div>
+            {info && (() => { const d = player.elo - startOf(info); return player.played > 0 ? <div style={{ fontSize: 10, fontWeight: 700, marginTop: 3, color: d > 0 ? C.green : d < 0 ? C.red : C.muted }}>{d > 0 ? "+" : ""}{d} depuis le départ</div> : <div style={{ fontSize: 10, color: C.muted, marginTop: 3 }}>départ FFT</div>; })()}
           </div>
           <div style={{ background: C.surface, borderRadius: 10, padding: "12px 8px", textAlign: "center" }}>
             <div style={{ fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, fontSize: 26, color: wrColor(winRate), lineHeight: 1.2 }}>{winRate}%</div>
@@ -846,6 +885,27 @@ function PlayerModal({ player, qualifiedOnly, monthTitles, calCount, onClose }) 
             <div style={{ fontSize: 9, color: C.muted, marginTop: 2, letterSpacing: 0.5 }}>JEUX GAGNÉS</div>
           </div>
         </div>
+
+        {/* ── Stats tennis ── */}
+        {extras && (
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", gap: 8, marginBottom: 14 }}>
+            {[["🔥", "3es sets", extras.third[player.id]], ["7️⃣", "Sets au 7e jeu", extras.seven[player.id]], ["🥯", "6-0 donnés", extras.bagF[player.id]], ["😵", "6-0 reçus", extras.bagA[player.id]]].map(([ic, lb, v]) => (
+              <div key={lb} style={{ background: C.surface, borderRadius: 10, padding: "9px 4px", textAlign: "center" }}>
+                <div style={{ fontSize: 14 }}>{ic}</div>
+                <div style={{ fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, fontSize: 20, color: C.accent, lineHeight: 1.1 }}>{v || 0}</div>
+                <div style={{ fontSize: 8.5, color: C.muted, letterSpacing: 0.3, marginTop: 2 }}>{lb}</div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* ── Évolution de l'ELO ── */}
+        {player.history && player.history.length >= 2 && (
+          <div style={{ background: C.surface, borderRadius: 10, padding: 12, marginBottom: 14, textAlign: "center" }}>
+            <div style={{ fontSize: 10, color: C.muted, fontWeight: 700, letterSpacing: 1.5, marginBottom: 8 }}>ÉVOLUTION DE L'ELO</div>
+            <MiniSparklineWide history={player.history.slice(-8)} />
+          </div>
+        )}
 
         {/* ── Palmarès ── */}
         {titles.length > 0 && (
@@ -917,10 +977,10 @@ function PlayerModal({ player, qualifiedOnly, monthTitles, calCount, onClose }) 
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ fontSize: 11, color: C.muted }}>
-                        <span style={{ color: selected.won ? C.green : C.red, fontWeight: 700 }}>{selected.won ? "V" : "D"} avec {selected.partner}</span>
+                        <span style={{ color: selected.won ? C.green : C.red, fontWeight: 700 }}>{selected.won ? "Victoire" : "Défaite"}{selected.partner && selected.partner !== "Solo" ? ` avec ${selected.partner}` : ""}</span>
                         {" · "}{selected.dateLong}
                       </div>
-                      <div style={{ fontSize: 12, fontWeight: 600, marginTop: 2 }}>vs {selected.opp1} / {selected.opp2}</div>
+                      <div style={{ fontSize: 12, fontWeight: 600, marginTop: 2 }}>contre {selected.opp2 ? `${selected.opp1} / ${selected.opp2}` : selected.opp1}</div>
                     </div>
                     <div style={{ textAlign: "right", flexShrink: 0, marginLeft: 10 }}>
                       <div style={{ fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, fontSize: 15, color: selected.won ? C.green : C.red }}>{selected.setsTxt}</div>
@@ -991,18 +1051,6 @@ function PlayerModal({ player, qualifiedOnly, monthTitles, calCount, onClose }) 
               <span style={{ fontSize: 11.5, fontWeight: 600, color: C.blue }}>{player.victime.name} ({player.victime.w}V-{player.victime.total - player.victime.w}D)</span>
             </div>
           )}
-          {player.avgOppElo !== null && player.avgOppElo !== undefined && (
-            <div style={{ display: "flex", alignItems: "center", gap: 10, background: C.surface, borderRadius: 8, padding: "8px 12px" }}>
-              <span style={{ fontSize: 16 }}>📅</span>
-              <span style={{ fontSize: 10, color: C.muted, fontWeight: 700, width: 88, flexShrink: 0 }}>CALENDRIER</span>
-              <span style={{ fontSize: 11.5, fontWeight: 600 }}>
-                Adversaires : ELO moy. <span style={{ color: C.accent, fontWeight: 700 }}>{player.avgOppElo}</span>
-                {player.calRank && calCount > 1 && (
-                  <span style={{ color: C.muted, fontWeight: 400 }}> · {player.calRank === 1 ? "calendrier le + dur" : `${player.calRank}ème calendrier le + dur`} (sur {calCount})</span>
-                )}
-              </span>
-            </div>
-          )}
           {!player.rival && (
             <p style={{ fontSize: 12, color: C.muted }}>Pas encore de matchs pour ces stats.</p>
           )}
@@ -1046,7 +1094,12 @@ export default function PadelTracker() {
   const [tab, setTab] = useState("accueil");
   const [sport, setSport] = useState("tennis");
   const [newRank, setNewRank] = useState("NC");
-  const [matchForm, setMatchForm] = useState({ mode: "double", a1: "", a2: "", b1: "", b2: "", sets: [{ a: "", b: "" }, { a: "", b: "" }], superTieBreak: false, note: "" });
+  const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+  const [matchForm, setMatchForm] = useState({ mode: "double", a1: "", a2: "", b1: "", b2: "", sets: [{ a: "", b: "" }, { a: "", b: "" }], superTieBreak: false, note: "", date: todayStr() });
+  const [histFilter, setHistFilter] = useState("");
+  const [refreshing, setRefreshing] = useState(false);
+  const [editMatchId, setEditMatchId] = useState(null);
+  const [editForm, setEditForm] = useState(null);
   const [newPlayer, setNewPlayer] = useState("");
   const [flash, setFlash] = useState(null);
   const [selectedPlayer, setSelectedPlayer] = useState(null);
@@ -1121,6 +1174,20 @@ export default function PadelTracker() {
     return true;
   }
 
+  function refreshData() {
+    if (refreshing || syncing) return;
+    setRefreshing(true);
+    loadFromCloud().then(({ data: cloud, error }) => {
+      setRefreshing(false);
+      if (cloud) {
+        setData(cloud); setCloudError(false); setCloudEmpty(false);
+        setFlash("✓ Données à jour."); setTimeout(() => setFlash(null), 1800);
+      } else {
+        setFlash(error ? "⚠️ Connexion impossible, réessaie." : "Base vide."); setTimeout(() => setFlash(null), 3000);
+      }
+    });
+  }
+
   function unlockAdmin() {
     const code = adminInput.trim();
     if (!code) return;
@@ -1167,6 +1234,10 @@ export default function PadelTracker() {
     persist({ ...data, players: next }, true);
   }
 
+  function setPlayerRank(id, rank) {
+    persist({ ...data, players: allPlayers.map(p => p.id === id ? { ...p, tennisRank: rank } : p) });
+  }
+
   function removePlayer(id) {
     if (allMatches.some(m => tm(m.a1, m.a2, m.b1, m.b2).includes(id))) {
       setFlash("Ce joueur a des matchs. Supprimez d'abord ses matchs.");
@@ -1185,6 +1256,13 @@ export default function PadelTracker() {
     setMatchForm(f => ({ ...f, sets: f.sets.map((s, idx) => idx === i ? { ...s, [side]: val } : s) }));
   }
 
+  // Date d'un nouveau match : maintenant si c'est aujourd'hui, sinon midi du jour choisi (+1 min par match déjà ce jour-là pour garder l'ordre)
+  function dateForNewMatch(dateStr) {
+    if (!dateStr || dateStr === todayStr()) return new Date().toISOString();
+    const n = allMatches.filter(m => { const d = new Date(m.date); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}` === dateStr; }).length;
+    return new Date(new Date(`${dateStr}T12:00:00`).getTime() + n * 60000).toISOString();
+  }
+
   function submitMatch() {
     const { a1, a2, b1, b2, sets, note } = matchForm;
     const solo = soloMode;
@@ -1196,14 +1274,31 @@ export default function PadelTracker() {
     if (parsedSets.some(s => isNaN(s.a) || isNaN(s.b))) {
       setFlash("Remplis tous les scores."); setTimeout(() => setFlash(null), 3000); return;
     }
-    const match = { id: uid(), ...(sport === "tennis" ? { sport: "tennis" } : {}), date: new Date().toISOString(), a1, a2: solo ? "" : a2, b1, b2: solo ? "" : b2, sets: parsedSets, superTieBreak: matchForm.superTieBreak, note };
+    const match = { id: uid(), ...(sport === "tennis" ? { sport: "tennis" } : {}), date: dateForNewMatch(matchForm.date), a1, a2: solo ? "" : a2, b1, b2: solo ? "" : b2, sets: parsedSets, superTieBreak: matchForm.superTieBreak, note };
     if (!persist({ ...data, matches: [match, ...allMatches] })) return;
-    setMatchForm({ mode: "double", a1: "", a2: "", b1: "", b2: "", sets: [{ a: "", b: "" }, { a: "", b: "" }], superTieBreak: false, note: "" });
-    setFlash("✓ Match enregistré !"); setTimeout(() => setFlash(null), 2000);
-    setTab("ranking");
+    setMatchForm({ mode: "double", a1: "", a2: "", b1: "", b2: "", sets: [{ a: "", b: "" }, { a: "", b: "" }], superTieBreak: false, note: "", date: todayStr() });
+    setFlash("✓ Match enregistré ! Gains d'ELO dans l'historique."); setTimeout(() => setFlash(null), 2500);
+    setTab("history");
   }
 
-  function deleteMatch(id) { persist({ ...data, matches: allMatches.filter(m => m.id !== id) }); }
+  function deleteMatch(id) {
+    if (!window.confirm("Supprimer ce match ? Le classement sera recalculé.")) return;
+    persist({ ...data, matches: allMatches.filter(m => m.id !== id) });
+  }
+  function startEdit(m) {
+    setEditMatchId(m.id);
+    setEditForm({ a1: m.a1, b1: m.b1, sets: m.sets.map(s => ({ a: String(s.a), b: String(s.b) })), superTieBreak: !!m.superTieBreak, note: m.note || "" });
+  }
+  function saveEdit() {
+    const f = editForm;
+    if (!f.a1 || !f.b1 || f.a1 === f.b1) { setFlash("2 joueurs différents requis."); setTimeout(() => setFlash(null), 3000); return; }
+    const parsed = f.sets.map(s => ({ a: parseInt(s.a), b: parseInt(s.b) }));
+    if (parsed.some(s => isNaN(s.a) || isNaN(s.b))) { setFlash("Remplis tous les scores."); setTimeout(() => setFlash(null), 3000); return; }
+    if (persist({ ...data, matches: allMatches.map(m => m.id === editMatchId ? { ...m, a1: f.a1, a2: "", b1: f.b1, b2: "", sets: parsed, superTieBreak: f.superTieBreak, note: f.note } : m) })) {
+      setEditMatchId(null); setEditForm(null);
+      setFlash("✓ Match modifié."); setTimeout(() => setFlash(null), 2000);
+    }
+  }
   function updateMatchDate(id, isoDate) {
     persist({ ...data, matches: allMatches.map(m => m.id === id ? { ...m, date: new Date(isoDate + "T12:00:00").toISOString() } : m) });
   }
@@ -1224,7 +1319,7 @@ export default function PadelTracker() {
   const moreTabs = [
     { id: "duos", label: "Duos", icon: "🤝" },
     { id: "h2h", label: "Face à Face", icon: "⚔️" },
-    { id: "records", label: "Records", icon: "⭐" },
+    { id: "records", label: "Statistiques", icon: "📊" },
     { id: "history", label: "Historique", icon: "📋" },
     { id: "players", label: "Joueurs", icon: "👤" },
   ];
@@ -1252,15 +1347,7 @@ export default function PadelTracker() {
           padding: "14px 20px", display: "flex", alignItems: "center", gap: 14
         }}>
           {/* Écusson */}
-          <div className="crown-glow" style={{
-            width: 44, height: 44, flexShrink: 0,
-            background: `linear-gradient(145deg, ${C.accent}, #9b7e35)`,
-            clipPath: "polygon(50% 0%, 100% 15%, 100% 70%, 50% 100%, 0% 70%, 0% 15%)",
-            display: "flex", alignItems: "center", justifyContent: "center",
-            boxShadow: `0 0 14px ${C.accent}44`
-          }}>
-            <span style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: 22, color: "#080E0A", letterSpacing: 1, marginTop: -2 }}>TC</span>
-          </div>
+          <img src={LOGO_SRC} alt="TC Folelli" className="crown-glow" style={{ width: 46, height: 54, flexShrink: 0, objectFit: "contain", filter: "drop-shadow(0 0 8px #E9F55544)" }} />
           <div style={{ minWidth: 0 }}>
             <div style={{ display: "flex", alignItems: "baseline", gap: 6 }}>
               <span style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: 26, letterSpacing: 2, color: C.text, lineHeight: 1 }}>TC FOLELLI</span>
@@ -1275,6 +1362,9 @@ export default function PadelTracker() {
               })()}
             </div>
           </div>
+          <button onClick={refreshData} aria-label="Actualiser" style={{ marginLeft: "auto", flexShrink: 0, width: 38, height: 38, borderRadius: "50%", background: C.surface, border: `1px solid ${C.border}`, color: C.accent, fontSize: 18, lineHeight: 1, padding: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
+            <span style={{ display: "inline-block", animation: refreshing ? "spin 0.8s linear infinite" : "none" }}>↻</span>
+          </button>
         </div>
 
         <div style={{ display: "none" }}>
@@ -1316,9 +1406,6 @@ export default function PadelTracker() {
             const pool = [];
 
             if (q3.length > 0) {
-              const bw = [...q3].sort((a, b) => (b.wins / b.played) - (a.wins / a.played));
-              pool.push({ icon: "🔥", title: "Meilleur win rate", holder: bw[0].name, value: `${Math.round(bw[0].wins / bw[0].played * 100)}%`, color: C.green,
-                top3: bw.slice(0, 3).map(p => [`${p.name} (${p.wins}V/${p.losses}D)`, `${Math.round(p.wins / p.played * 100)}%`]) });
               const mp = [...eloStats].filter(p => p.played > 0).sort((a, b) => b.played - a.played);
               pool.push({ icon: "🎾", title: "+ de matchs joués", holder: mp[0].name, value: `${mp[0].played}`, color: C.accent,
                 top3: mp.slice(0, 3).map(p => [p.name, `${p.played} matchs`]) });
@@ -1332,23 +1419,25 @@ export default function PadelTracker() {
                 top3: lr.slice(0, 3).map(r => [pNameA(r.id), `${r.length} match${r.length > 1 ? "s" : ""}`]) });
             }
             {
-              // Victoire la plus nette (jeux, hors STB)
-              const sortedM = [...matches].map((m, i) => ({ ...m, _idx: i })).sort((a, b) => new Date(a.date) - new Date(b.date) || a._idx - b._idx);
-              const ms = sortedM.map(m => {
-                const aS = m.sets.filter(s => s.a > s.b).length, bS = m.sets.filter(s => s.b > s.a).length;
-                const aWin = aS > bS;
-                const real = m.superTieBreak ? m.sets.slice(0, -1) : m.sets;
-                const gA = real.reduce((s, x) => s + x.a, 0), gB = real.reduce((s, x) => s + x.b, 0);
-                const winners = aWin ? tm(m.a1, m.a2) : tm(m.b1, m.b2);
-                const losers = aWin ? tm(m.b1, m.b2) : tm(m.a1, m.a2);
-                const setsTxt = m.sets.map(s => aWin ? `${s.a}-${s.b}` : `${s.b}-${s.a}`).join(" · ");
-                return { diff: Math.abs(gA - gB), winners, losers, setsTxt };
-              }).sort((a, b) => b.diff - a.diff);
-              if (ms.length > 0) {
-                const lbl = m => teamLbl(pNameA, m.winners, "/", true);
-                pool.push({ icon: "💥", title: "Victoire la + nette", holder: lbl(ms[0]), value: `+${ms[0].diff} jeux`, color: C.green,
-                  top3: ms.slice(0, 3).map(m => [`${lbl(m)} vs ${teamLbl(pNameA, m.losers, "/", true)} — ${m.setsTxt}`, `+${m.diff}`]) });
-              }
+              const ex = tennisExtras(players, matches);
+              const q3ids = new Set(q3.map(p => p.id));
+              const rank = (obj) => q3.filter(p => obj[p.id] > 0).sort((a, b) => obj[b.id] - obj[a.id]);
+              const rT = rank(ex.third), rS = rank(ex.seven), rW = rank(ex.best);
+              if (rW[0] && ex.best[rW[0].id] >= 2) pool.push({ icon: "⚡", title: "Série de victoires", holder: rW[0].name, value: `${ex.best[rW[0].id]}`, color: C.green,
+                top3: rW.slice(0, 3).map(p => [p.name, `${ex.best[p.id]} victoires`]) });
+              if (rT[0]) pool.push({ icon: "🔥", title: "3es sets remportés", holder: rT[0].name, value: `${ex.third[rT[0].id]}`, color: C.accent,
+                top3: rT.slice(0, 3).map(p => [p.name, `${ex.third[p.id]} matchs décisifs`]) });
+              if (rS[0]) pool.push({ icon: "7️⃣", title: "Sets gagnés au 7e jeu", holder: rS[0].name, value: `${ex.seven[rS[0].id]}`, color: C.blue,
+                top3: rS.slice(0, 3).map(p => [p.name, `${ex.seven[p.id]}`]) });
+              const dl = d => `${pNameA(d.x)} vs ${pNameA(d.y)}`;
+              const ds = d => `${d.wx}-${d.wy}`;
+              const duels = ex.duels.filter(d => q3ids.has(d.x) && q3ids.has(d.y));
+              const rv = [...duels].sort((a, b) => b.n - a.n || Math.abs(a.wx - a.wy) - Math.abs(b.wx - b.wy));
+              if (rv[0]) pool.push({ icon: "⚔️", title: "Rivalité n°1", holder: dl(rv[0]), value: `${rv[0].n} matchs`, color: C.accent,
+                top3: rv.slice(0, 3).map(d => [dl(d), `${d.n} matchs · ${ds(d)}`]) });
+              const cl = duels.filter(d => d.n >= 3).sort((a, b) => Math.abs(a.wx - a.wy) - Math.abs(b.wx - b.wy) || b.n - a.n);
+              if (cl[0]) pool.push({ icon: "🤝", title: "Duel le + serré", holder: dl(cl[0]), value: ds(cl[0]), color: C.green,
+                top3: cl.slice(0, 3).map(d => [`${dl(d)} (${d.n} matchs)`, ds(d)]) });
             }
 
             const dayIndex = Math.floor(Date.now() / 86400000);
@@ -1368,12 +1457,19 @@ export default function PadelTracker() {
                     <div style={{ fontSize: 40, marginBottom: 4 }}>👑</div>
                     <div style={{ fontSize: 10, letterSpacing: 4, color: C.muted, fontWeight: 700, marginBottom: 6 }}>TOP 1 ACTUEL</div>
                     <div style={{ fontFamily: "'Bebas Neue'", fontSize: 42, letterSpacing: 3, color: C.accent, lineHeight: 1 }}>{champStats.name.toUpperCase()}</div>
-                    <div style={{ fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, fontSize: 24, color: C.text, marginTop: 6 }}>
-                      <CountUp target={champStats.elo} /> <span style={{ fontSize: 12, color: C.muted, fontWeight: 600 }}>ELO</span>
-                    </div>
-                    <div style={{ fontSize: 12, color: C.textSub, marginTop: 4 }}>
-                      Règne depuis {champ.length} match{champ.length > 1 ? "s" : ""} · {champStats.played > 0 ? Math.round(champStats.wins / champStats.played * 100) : 0}% de victoires
-                    </div>
+                    {(() => { const rk = players.find(x => x.id === champStats.id)?.tennisRank; return rk ? <div style={{ display: "inline-block", marginTop: 6, fontSize: 12, fontWeight: 700, color: C.accent, border: `1px solid ${C.accent}66`, borderRadius: 6, padding: "1px 8px" }}>{rk}</div> : null; })()}
+                    {champStats.played > 0 ? (
+                      <>
+                        <div style={{ fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, fontSize: 24, color: C.text, marginTop: 6 }}>
+                          <CountUp target={champStats.elo} /> <span style={{ fontSize: 12, color: C.muted, fontWeight: 600 }}>ELO</span>
+                        </div>
+                        <div style={{ fontSize: 12, color: C.textSub, marginTop: 4 }}>
+                          Règne depuis {champ.length} match{champ.length > 1 ? "s" : ""} · {Math.round(champStats.wins / champStats.played * 100)}% de victoires
+                        </div>
+                      </>
+                    ) : (
+                      <div style={{ fontSize: 12, color: C.textSub, marginTop: 8 }}>Classement de départ FFT · pas encore de match joué</div>
+                    )}
                   </div>
                 )}
 
@@ -1455,7 +1551,7 @@ export default function PadelTracker() {
                   <div style={{ marginBottom: 16 }}>
                     <div style={{ fontSize: 10, letterSpacing: 2, color: C.muted, fontWeight: 700, marginBottom: 8 }}>LE PODIUM</div>
                     {qualified.slice(0, 3).map((p, i) => {
-                      const pc = ["#c8a84b", "#9eaebd", "#c07a3a"][i];
+                      const pc = ["#E9F555", "#9eaebd", "#c07a3a"][i];
                       return (
                         <div key={p.id} className="tile-press" onClick={() => setSelectedPlayer(p)} style={{ display: "flex", alignItems: "center", gap: 10, background: `linear-gradient(135deg, ${pc}10, ${C.card})`, border: `1px solid ${pc}44`, borderRadius: 8, padding: "10px 12px", marginBottom: 6, cursor: "pointer" }}>
                           <span style={{ width: 24, height: 24, borderRadius: "50%", background: pc, color: "#080E0A", fontSize: 12, fontWeight: 700, display: "inline-flex", alignItems: "center", justifyContent: "center" }}>{i + 1}</span>
@@ -1488,7 +1584,7 @@ export default function PadelTracker() {
                         </div>
                         <button onClick={() => setActiveRecord(null)} style={{ background: C.border, color: C.muted, padding: "4px 10px", fontSize: 13 }}>✕</button>
                       </div>
-                      <div style={{ fontSize: 11, color: C.muted, fontWeight: 600, letterSpacing: 1, marginBottom: 10 }}>TOP 3</div>
+                      <div style={{ fontSize: 11, color: C.muted, fontWeight: 600, letterSpacing: 1, marginBottom: 10 }}>CLASSEMENT</div>
                       {activeRecord.top3.map(([label, value], i) => (
                         <div key={i} style={{ display: "flex", alignItems: "center", gap: 10, background: C.surface, border: `1px solid ${i === 0 ? C.accent + "55" : C.border}`, borderRadius: 8, padding: "10px 12px", marginBottom: 8 }}>
                           <span style={{ fontSize: 20 }}>{["🥇", "🥈", "🥉"][i]}</span>
@@ -1541,7 +1637,7 @@ export default function PadelTracker() {
 
               {(() => {
                 const displayed = showOnlyQualified ? eloStats.filter(p => p.played >= MIN_MATCHES) : eloStats;
-                const rankColors = ["#c8a84b", "#9eaebd", "#c07a3a"];
+                const rankColors = ["#E9F555", "#9eaebd", "#c07a3a"];
                 return displayed.map((p, i) => {
                   const qualified = p.played >= MIN_MATCHES;
                   const glowColor = i < 3 && qualified ? rankColors[i] : null;
@@ -1558,7 +1654,7 @@ export default function PadelTracker() {
                       }}>
                       <Rank n={i + 1} qualified={qualified} />
                       <div style={{ minWidth: 0, overflow: "hidden" }}>
-                        <div style={{ fontSize: 13, fontWeight: 600, color: qualified ? C.text : C.muted }}>{p.name}</div>
+                        <div style={{ fontSize: 13, fontWeight: 600, color: qualified ? C.text : C.muted }}>{p.name}{(() => { const rk = players.find(x => x.id === p.id)?.tennisRank; return rk ? <span style={{ marginLeft: 6, fontSize: 10, fontWeight: 700, color: C.accent, border: `1px solid ${C.accent}55`, borderRadius: 4, padding: "0 4px" }}>{rk}</span> : null; })()}</div>
                         {(p.rankMove !== 0 && qualified) || p.played < MIN_MATCHES || p.streak >= 2 ? (
                           <div style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 2, flexWrap: "wrap" }}>
                             {p.rankMove !== 0 && qualified && (
@@ -1587,9 +1683,11 @@ export default function PadelTracker() {
                       <span style={{ textAlign: "center", fontSize: 12, fontWeight: 700, color: p.played > 0 ? (Math.round(p.wins/p.played*100) >= 60 ? C.green : Math.round(p.wins/p.played*100) >= 40 ? C.accent : C.red) : C.muted }}>
                         {p.played > 0 ? Math.round(p.wins/p.played*100) + "%" : "—"}
                       </span>
-                      <span style={{ textAlign: "right", fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, fontSize: 21, color: qualified ? C.accent : C.muted }}>
-                        {p.elo}
+                      <div style={{ textAlign: "right" }}><span style={{ fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, fontSize: 21, color: qualified ? C.accent : C.muted }}>
+{p.elo}
                       </span>
+                      {(() => { const st = startOf(players.find(x => x.id === p.id)); const d = p.elo - st; return d !== 0 && p.played > 0 ? <div style={{ fontSize: 10, fontWeight: 700, color: d > 0 ? C.green : C.red }}>{d > 0 ? "+" : ""}{d}</div> : null; })()}
+                      </div>
                     </div>
                   );
                 });
@@ -1610,10 +1708,10 @@ export default function PadelTracker() {
                       <button onClick={() => setShowRules(false)} style={{ background: C.border, color: C.muted, padding: "4px 10px", fontSize: 13 }}>✕</button>
                     </div>
                     <div style={{ fontSize: 13, color: C.textSub, lineHeight: 1.8 }}>
-                      <b style={{ color: C.text }}>ELO</b> — tout le monde démarre à 1000 pts. On gagne/perd des points selon le résultat et la force de l'adversaire (K=32). Battre plus fort rapporte plus.<br/>
-                      <b style={{ color: C.text }}>Multiplicateurs</b> — 2 sets secs : ×1.0 · 3 sets : ×0.85 · super tie-break : ×0.70 · 1 set : ×0.70.<br/>
+                      <b style={{ color: C.text }}>ELO</b> — chaque joueur démarre selon son <b>rang FFT</b> : 100 pts par échelon, 30/1 = 1000 (NC = 400, 40 = 500, 30 = 1100, 15/1 = 1600). On gagne ou on perd des points selon le résultat et l'écart avec l'adversaire (K=32). Battre un mieux classé rapporte plus, battre un moins bien classé rapporte moins.<br/>
+                      <b style={{ color: C.text }}>Multiplicateurs</b> — 2 sets secs : ×1.0 · 3 sets : ×0.85 · super tie-break : ×0.70 · 1 set : ×0.70. Matchs en simple uniquement.<br/>
                       <b style={{ color: C.text }}>Qualification</b> — minimum {MIN_MATCHES} matchs joués pour être classé.<br/>
-                      <b style={{ color: C.text }}>Badges</b> — ▲▼ places gagnées/perdues au dernier match · 🔥 série de victoires · ❄️ série de défaites.
+                      <b style={{ color: C.text }}>Badges</b> — rang FFT à côté du nom · petit chiffre sous l'ELO = points gagnés ou perdus depuis le départ · ▲▼ places gagnées/perdues au dernier match · 🔥 série de victoires · ❄️ série de défaites.
                     </div>
                   </div>
                 </div>
@@ -1642,7 +1740,7 @@ export default function PadelTracker() {
                 )}
 
                 {duos.map((d, i) => {
-                  const colors = ["#c8a84b","#9eaebd","#c07a3a"];
+                  const colors = ["#E9F555","#9eaebd","#c07a3a"];
                   const rankColor = colors[i] || C.border;
                   const isTop = i < 3;
                   return (
@@ -1840,7 +1938,7 @@ export default function PadelTracker() {
             const sA = eloStats.find(p => p.id === h2hA);
             const sB = eloStats.find(p => p.id === h2hB);
 
-            // ── Indice Folelli : 40% ELO · 25% duels · 20% jeux · 15% win rate ──
+            // ── Indice Folelli : 50% ELO · 25% duels · 15% jeux · 10% win rate (plafonné 10–90) ──
             let indice = null;
             if (sA && sB && h2hA !== h2hB) {
               const pElo = 1 / (1 + Math.pow(10, (sB.elo - sA.elo) / 400));
@@ -1853,9 +1951,9 @@ export default function PadelTracker() {
               } else {
                 const pH = (wA + 1) / (total + 2); // lissage
                 const pG = (gA + gB) > 0 ? gA / (gA + gB) : 0.5;
-                p = 0.40 * pElo + 0.25 * pH + 0.20 * pG + 0.15 * pWr;
+                p = 0.50 * pElo + 0.25 * pH + 0.15 * pG + 0.10 * pWr;
               }
-              indice = Math.round(p * 100);
+              indice = Math.min(90, Math.max(10, Math.round(p * 100)));
             }
 
             // ── Verdict ──
@@ -1936,11 +2034,13 @@ export default function PadelTracker() {
                       <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 8 }}>
                         <div style={{ flex: 1, minWidth: 0 }}>
                           <div style={{ fontFamily: "'Bebas Neue'", fontSize: 20, letterSpacing: 1.5, lineHeight: 1.1 }}>{pName(h2hA).toUpperCase()}</div>
+                          {players.find(x => x.id === h2hA)?.tennisRank && <div style={{ fontSize: 10, fontWeight: 700, color: C.muted, marginTop: 3 }}>{players.find(x => x.id === h2hA).tennisRank}</div>}
                           <div style={{ fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, fontSize: 15, color: C.accent, marginTop: 4 }}>{sA.elo} <span style={{ fontSize: 9, color: C.muted }}>ELO</span></div>
                         </div>
                         <div style={{ fontFamily: "'Bebas Neue'", fontSize: 15, letterSpacing: 3, color: C.muted, paddingTop: 4 }}>VS</div>
                         <div style={{ flex: 1, minWidth: 0 }}>
                           <div style={{ fontFamily: "'Bebas Neue'", fontSize: 20, letterSpacing: 1.5, lineHeight: 1.1 }}>{pName(h2hB).toUpperCase()}</div>
+                          {players.find(x => x.id === h2hB)?.tennisRank && <div style={{ fontSize: 10, fontWeight: 700, color: C.muted, marginTop: 3 }}>{players.find(x => x.id === h2hB).tennisRank}</div>}
                           <div style={{ fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, fontSize: 15, color: C.accent, marginTop: 4 }}>{sB.elo} <span style={{ fontSize: 9, color: C.muted }}>ELO</span></div>
                         </div>
                       </div>
@@ -1975,7 +2075,7 @@ export default function PadelTracker() {
                           <span style={{ fontSize: 12, fontWeight: 700, width: 44, textAlign: "right" }}>{100 - indice}%</span>
                         </div>
                         <div style={{ fontSize: 10, color: C.muted, marginTop: 6, textAlign: "center" }}>
-                          {indice === 50 ? "Impossible de les départager" : `${pName(indice > 50 ? h2hA : h2hB).split(" ")[0]} favori`} · calcul : ELO + duels + jeux + forme{total === 0 ? " (jamais affrontés : ELO + forme uniquement)" : ""}
+                          {indice === 50 ? "Impossible de les départager" : `${pName(indice > 50 ? h2hA : h2hB).split(" ")[0]} favori`} · calcul : ELO + duels + jeux + forme (plafonné à 90 %){total === 0 ? " (jamais affrontés : ELO + forme uniquement)" : ""}
                         </div>
                       </div>
                     )}
@@ -2159,7 +2259,7 @@ export default function PadelTracker() {
             const medals = ["🥇", "🥈", "🥉"];
 
             // Generic top-3 detail renderer
-            const Top3 = ({ entries, valueColor, limit = 5 }) => (
+            const Top3 = ({ entries, valueColor, limit = 8 }) => (
               <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                 {entries.slice(0, limit).map((e, i) => (
                   <div key={i} style={{ display: "flex", alignItems: "center", gap: 10, background: C.surface, border: `1px solid ${i === 0 ? C.accent + "55" : C.border}`, borderRadius: 8, padding: "10px 12px" }}>
@@ -2255,27 +2355,47 @@ export default function PadelTracker() {
             const rStreakL    = [...streakStats].filter(s=>s.maxL>=1).sort((a,b) => b.maxL - a.maxL);
 
 
-            // Build record configs
-            const matchRecords = [
-              rBiggestWin[0] && { icon: "💥", title: "Victoire la + nette", holder: teamLbl(pName, rBiggestWin[0].winners), value: `+${rBiggestWin[0].diff} jeux`, color: C.green,
-                detail: <Top3 valueColor={C.green} entries={rBiggestWin.map(m => ({ label: `${matchLabel(m)} — ${setsStr(m)} (${m.dateStr})`, value: `+${m.diff}` }))} /> },
-              rTightest[0] && { icon: "😅", title: "Match le + serré", holder: matchLabel(rTightest[0]), value: `±${rTightest[0].diff} jeux`, color: C.accent,
-                detail: <Top3 valueColor={C.accent} entries={rTightest.map(m => ({ label: `${matchLabel(m)} — ${setsStr(m)} (${m.dateStr})`, value: `±${m.diff}` }))} /> },
-              rLongest[0] && { icon: "⏱️", title: "Match le + long", holder: matchLabel(rLongest[0]), value: `${rLongest[0].sets.length} sets`, color: C.textSub,
-                detail: <Top3 valueColor={C.textSub} entries={rLongest.map(m => ({ label: `${matchLabel(m)} — ${setsStr(m)} (${m.dateStr})`, value: `${m.sets.length} sets · ${m.totalGamesA + m.totalGamesB}j` }))} /> },
-              upsets[0] && { icon: "🎲", title: "Victoire surprise", holder: teamLbl(pName, upsets[0].winners), value: `+${upsets[0].eloGap} ELO`, color: C.blue,
-                detail: <Top3 valueColor={C.blue} entries={upsets.map(m => ({ label: `${matchLabel(m)} — ${setsStr(m)} (${m.dateStr}) · ELO ${m.avgWinners} vs ${m.avgLosers}`, value: `+${m.eloGap}` }))} /> },
-            ].filter(Boolean);
+            // ── Stats tennis : 3es sets, sets au 7e jeu, duels ──
+            const thirdSetWins = {}, sevenSets = {};
+            eloStats.forEach(p => { thirdSetWins[p.id] = 0; sevenSets[p.id] = 0; });
+            sorted.forEach(m => {
+              const aS = m.sets.filter(s => s.a > s.b).length, bS = m.sets.filter(s => s.b > s.a).length;
+              const aWin = aS > bS;
+              if (m.sets.length >= 3) (aWin ? tm(m.a1, m.a2) : tm(m.b1, m.b2)).forEach(id => { if (thirdSetWins[id] !== undefined) thirdSetWins[id]++; });
+              const realS = m.superTieBreak ? m.sets.slice(0, -1) : m.sets;
+              realS.forEach(s => {
+                const hi = Math.max(s.a, s.b), lo = Math.min(s.a, s.b);
+                if (hi !== 7 || (lo !== 5 && lo !== 6)) return;
+                (s.a > s.b ? tm(m.a1, m.a2) : tm(m.b1, m.b2)).forEach(id => { if (sevenSets[id] !== undefined) sevenSets[id]++; });
+              });
+            });
+            const rThird = qualified3.filter(p => thirdSetWins[p.id] > 0).sort((a, b) => thirdSetWins[b.id] - thirdSetWins[a.id]);
+            const rSeven = qualified3.filter(p => sevenSets[p.id] > 0).sort((a, b) => sevenSets[b.id] - sevenSets[a.id]);
+
+            const duelMap = {};
+            sorted.forEach(m => {
+              const A = tm(m.a1, m.a2)[0], B = tm(m.b1, m.b2)[0];
+              if (!A || !B) return;
+              const aWin = m.sets.filter(s => s.a > s.b).length > m.sets.filter(s => s.b > s.a).length;
+              const [x, y] = A < B ? [A, B] : [B, A];
+              const k = x + "|" + y;
+              if (!duelMap[k]) duelMap[k] = { x, y, n: 0, wx: 0, wy: 0 };
+              const d = duelMap[k]; d.n++;
+              const winner = aWin ? A : B;
+              if (winner === x) d.wx++; else d.wy++;
+            });
+            const qIds = new Set(qualified3.map(p => p.id));
+            const duels = Object.values(duelMap).filter(d => qIds.has(d.x) && qIds.has(d.y));
+            const duelLabel = d => `${pName(d.x)} vs ${pName(d.y)}`;
+            const duelScore = d => `${d.wx}-${d.wy}`;
+            const rRivalry = [...duels].sort((a, b) => b.n - a.n || Math.abs(a.wx - a.wy) - Math.abs(b.wx - b.wy));
+            const rClose = duels.filter(d => d.n >= 3).sort((a, b) => Math.abs(a.wx - a.wy) - Math.abs(b.wx - b.wy) || b.n - a.n);
 
             const playerRecords = [
               rGwPerSet[0] && { icon: "🎯", title: "Jeux gagnés / set", holder: rGwPerSet[0].name, value: gwPerSet(rGwPerSet[0]).toFixed(1), color: C.green,
                 detail: <Top3 valueColor={C.green} entries={rGwPerSet.map(p => ({ label: `${p.name} (${p.setsPlayed} sets)`, value: gwPerSet(p).toFixed(2) }))} /> },
               rGlPerSet[0] && { icon: "🧱", title: "Moins de jeux encaissés / set", holder: rGlPerSet[0].name, value: glPerSet(rGlPerSet[0]).toFixed(1), color: C.blue,
                 detail: <Top3 valueColor={C.blue} entries={rGlPerSet.map(p => ({ label: `${p.name} (${p.setsPlayed} sets)`, value: glPerSet(p).toFixed(2) }))} /> },
-              rBestSets[0] && { icon: "🎯", title: "Meilleur % de sets", holder: rBestSets[0].name, value: `${Math.round(pctSets(rBestSets[0].id) * 100)}%`, color: C.green,
-                detail: <Top3 valueColor={C.green} entries={rBestSets.map(p => ({ label: `${p.name} (${setsWon[p.id]}S/${setsLost[p.id]}P)`, value: `${Math.round(pctSets(p.id) * 100)}%` }))} /> },
-              rWorstSets[0] && { icon: "📉", title: "Pire % de sets", holder: rWorstSets[0].name, value: `${Math.round(pctSets(rWorstSets[0].id) * 100)}%`, color: C.red,
-                detail: <Top3 valueColor={C.red} entries={rWorstSets.map(p => ({ label: `${p.name} (${setsWon[p.id]}S/${setsLost[p.id]}P)`, value: `${Math.round(pctSets(p.id) * 100)}%` }))} /> },
               rBagelsFor[0] && { icon: "🥯", title: "Roi du 6-0", holder: rBagelsFor[0].name, value: `${bagelsFor[rBagelsFor[0].id]}`, color: C.green,
                 detail: <Top3 valueColor={C.green} entries={rBagelsFor.map(p => ({ label: p.name, value: `${bagelsFor[p.id]} set${bagelsFor[p.id] > 1 ? "s" : ""} blanc${bagelsFor[p.id] > 1 ? "s" : ""}` }))} /> },
               rBagelsAgainst[0] && { icon: "😵", title: "Encaisseur de 6-0", holder: rBagelsAgainst[0].name, value: `${bagelsAgainst[rBagelsAgainst[0].id]}`, color: C.red,
@@ -2284,15 +2404,14 @@ export default function PadelTracker() {
                 detail: <Top3 valueColor={C.green} entries={rStreakW.map(s => ({ label: s.name, value: `${s.maxW} victoires` }))} /> },
               rStreakL[0] && rStreakL[0].maxL >= 2 && { icon: "❄️", title: "Série de défaites", holder: rStreakL[0].name, value: `${rStreakL[0].maxL}`, color: C.red,
                 detail: <Top3 valueColor={C.red} entries={rStreakL.map(s => ({ label: s.name, value: `${s.maxL} défaites` }))} /> },
-              giantStats[0] && { icon: "🏔️", title: "Tueur de géants", holder: giantStats[0].name, value: `${Math.round(giantStats[0].w / giantStats[0].total * 100)}%`, color: C.blue,
-                detail: <Top3 valueColor={C.blue} entries={giantStats.map(g => ({ label: `${g.name} (${g.w}V/${g.l}D vs top 3)`, value: `${Math.round(g.w / g.total * 100)}%` }))} /> },
-              rRegicide[0] && { icon: "🗡️", title: "Régicide", holder: rRegicide[0].name, value: `${regicide[rRegicide[0].id]}`, color: C.blue,
-                detail: <Top3 valueColor={C.blue} entries={rRegicide.map(p => ({ label: `${p.name} — victoires vs le n°1 en titre`, value: `${regicide[p.id]}` }))} /> },
-            
-              rMostPlayed[0] && { icon: "🎾", title: "+ de matchs", holder: rMostPlayed[0].name, value: `${rMostPlayed[0].played}`, color: C.accent,
-                detail: <Top3 valueColor={C.accent} entries={rMostPlayed.map(p => ({ label: p.name, value: `${p.played} matchs` }))} /> },
-              oppEloStats[0] && { icon: "📅", title: "Calendrier le + dur", holder: oppEloStats[0].name, value: `${oppEloStats[0].avgOppElo}`, color: C.accent,
-                detail: <Top3 valueColor={C.accent} entries={oppEloStats.map(o => ({ label: `${o.name} (${o.count} matchs)`, value: `ELO moy. ${o.avgOppElo}` }))} /> },
+              rThird[0] && { icon: "🔥", title: "3es sets remportés", holder: rThird[0].name, value: `${thirdSetWins[rThird[0].id]}`, color: C.accent,
+                detail: <Top3 valueColor={C.accent} entries={rThird.map(p => ({ label: p.name, value: `${thirdSetWins[p.id]} match${thirdSetWins[p.id] > 1 ? "s" : ""} décisif${thirdSetWins[p.id] > 1 ? "s" : ""}` }))} /> },
+              rSeven[0] && { icon: "7️⃣", title: "Sets gagnés au 7e jeu", holder: rSeven[0].name, value: `${sevenSets[rSeven[0].id]}`, color: C.blue,
+                detail: <Top3 valueColor={C.blue} entries={rSeven.map(p => ({ label: `${p.name} (7-5 ou 7-6)`, value: `${sevenSets[p.id]}` }))} /> },
+              rRivalry[0] && { icon: "⚔️", title: "Rivalité n°1", holder: duelLabel(rRivalry[0]), value: `${rRivalry[0].n} matchs (${duelScore(rRivalry[0])})`, color: C.accent,
+                detail: <Top3 valueColor={C.accent} entries={rRivalry.map(d => ({ label: duelLabel(d), value: `${d.n} matchs · ${duelScore(d)}` }))} /> },
+              rClose[0] && { icon: "🤝", title: "Duel le + serré", holder: duelLabel(rClose[0]), value: duelScore(rClose[0]), color: C.green,
+                detail: <Top3 valueColor={C.green} entries={rClose.map(d => ({ label: `${duelLabel(d)} (${d.n} matchs)`, value: duelScore(d) }))} /> },
             ].filter(Boolean);
 
             // Trophy tile
@@ -2327,7 +2446,7 @@ export default function PadelTracker() {
                       </div>
                       <button onClick={onClose} style={{ background: C.border, color: C.muted, padding: "4px 10px", fontSize: 13 }}>✕</button>
                     </div>
-                    <div style={{ fontSize: 11, color: C.muted, fontWeight: 600, letterSpacing: 1, marginBottom: 10 }}>TOP 3</div>
+                    <div style={{ fontSize: 11, color: C.muted, fontWeight: 600, letterSpacing: 1, marginBottom: 10 }}>TOP 8</div>
                     {record.detail}
                   </div>
                 </div>
@@ -2340,18 +2459,12 @@ export default function PadelTracker() {
 
             return (
               <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-                <div style={{ fontFamily: "'Bebas Neue'", fontSize: 16, letterSpacing: 3, color: C.accent }}>🏆 MATCHS</div>
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-                  {matchRecords.map((r, i) => <Tile key={i} r={r} i={i} />)}
-                </div>
-
-                <div style={{ fontFamily: "'Bebas Neue'", fontSize: 16, letterSpacing: 3, color: C.accent, marginTop: 6 }}>👤 JOUEURS</div>
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
                   {playerRecords.map((r, i) => <Tile key={i} r={r} i={i} />)}
                 </div>
 
                 <div style={{ fontSize: 11, color: C.muted, textAlign: "center", marginTop: 4 }}>
-                  Appuie sur un trophée pour voir le top 5
+                  Appuie sur une tuile pour voir le top 8
                 </div>
 
                 <RecordModal record={activeRecord} onClose={() => setActiveRecord(null)} />
@@ -2368,7 +2481,7 @@ export default function PadelTracker() {
               <div style={{ fontFamily: "'Bebas Neue'", fontSize: 16, letterSpacing: 3, color: C.accent, marginTop: 8 }}>{title}</div>
             );
 
-            const Top3 = ({ entries, valueColor, limit = 5 }) => (
+            const Top3 = ({ entries, valueColor, limit = 8 }) => (
               <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                 {entries.slice(0, limit).map((e, i) => (
                   <div key={i} style={{ display: "flex", alignItems: "center", gap: 10, background: C.surface, border: `1px solid ${i === 0 ? C.accent + "55" : C.border}`, borderRadius: 8, padding: "10px 12px" }}>
@@ -2409,7 +2522,7 @@ export default function PadelTracker() {
                       </div>
                       <button onClick={onClose} style={{ background: C.border, color: C.muted, padding: "4px 10px", fontSize: 13 }}>✕</button>
                     </div>
-                    <div style={{ fontSize: 11, color: C.muted, fontWeight: 600, letterSpacing: 1, marginBottom: 10 }}>TOP 3</div>
+                    <div style={{ fontSize: 11, color: C.muted, fontWeight: 600, letterSpacing: 1, marginBottom: 10 }}>CLASSEMENT</div>
                     {record.detail}
                   </div>
                 </div>
@@ -2423,7 +2536,7 @@ export default function PadelTracker() {
             // ── Joueur du mois ──
             const monthlyAll = computeMonthly(players, matches);
             const monthKeys = Object.keys(monthlyAll).sort();
-            const nowMonth = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; })();
+            const nowMonth = periodKeyOf(new Date());
             const currentRace = monthlyAll[nowMonth] || null;
             const pastMonths = monthKeys.filter(m => m < nowMonth).reverse();
             const monthLabel = m => {
@@ -2451,26 +2564,21 @@ export default function PadelTracker() {
                 </div>
 
                 {palmaresView === "mois" && (() => {
-                  const { monthly, quarters, years, pName: pn } = computePeriods(players, matches);
+                  const { monthly, years, pName: pn } = computePeriods(players, matches);
                   const noms = ["", "Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
                   const now = new Date();
-                  const nowMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-                  const nowQ = `${now.getFullYear()}-T${Math.floor(now.getMonth() / 3) + 1}`;
-                  const nowYear = `${now.getFullYear()}`;
-                  const qNames = { 1: "Hiver (janv→mars)", 2: "Printemps (avr→juin)", 3: "Été (juil→sept)", 4: "Automne (oct→déc)" };
+                  const nowMonth = periodKeyOf(now);
+                  const nowYear = seasonOfDate(now);
 
-                  const monthLabel = m => { const [y, mo] = m.split("-"); return `${noms[parseInt(mo)]} ${y}`; };
-                  const quarterLabel = q => { const [y, t] = q.split("-T"); return `${q.replace("-", " ")} · ${qNames[parseInt(t)]}`; };
+                  const monthLabel = m => `21 ${periodRangeLabel(m).replace(" → ", " → 21 ")}`;
 
-                  const daysLeftMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate();
-                  const daysLeftQ = Math.ceil((new Date(now.getFullYear(), (Math.floor(now.getMonth() / 3) + 1) * 3, 0) - now) / 86400000);
-                  const daysLeftYear = Math.ceil((new Date(now.getFullYear(), 11, 31) - now) / 86400000);
+                  const daysLeftMonth = Math.max(0, Math.ceil((periodEnd(nowMonth) - now) / 86400000));
+                  const daysLeftYear = Math.max(0, Math.ceil((new Date(Number(nowYear) + 1, 11, 21) - now) / 86400000));
 
                   // Config selon la période choisie
                   const cfg = {
                     mois: { data: monthly, currentKey: nowMonth, label: monthLabel, icon: "🏆", title: "JOUEUR DU MOIS", daysLeft: daysLeftMonth, palmLabel: "MOIS" },
-                    trimestre: { data: quarters, currentKey: nowQ, label: quarterLabel, icon: "🏅", title: "JOUEUR DU TRIMESTRE", daysLeft: daysLeftQ, palmLabel: "TRIMESTRES" },
-                    annee: { data: years, currentKey: nowYear, label: y => y, icon: "👑", title: "JOUEUR DE L'ANNÉE", daysLeft: daysLeftYear, palmLabel: "ANNÉES" },
+                    annee: { data: years, currentKey: nowYear, label: y => `Saison ${seasonLabel(y)}`, icon: "👑", title: "JOUEUR DE LA SAISON", daysLeft: daysLeftYear, palmLabel: "SAISONS" },
                   }[titrePeriod];
 
                   const keys = Object.keys(cfg.data).sort();
@@ -2489,7 +2597,7 @@ export default function PadelTracker() {
                     <>
                       {/* Sélecteur de période */}
                       <div style={{ display: "flex", gap: 6 }}>
-                        {[["mois", "🏆 Mois"], ["trimestre", "🏅 Trimestre"], ["annee", "👑 Année"]].map(([id, label]) => (
+                        {[["mois", "🏆 Mois"], ["annee", "👑 Saison"]].map(([id, label]) => (
                           <button key={id} onClick={() => setTitrePeriod(id)} style={{
                             flex: 1, padding: "8px 0", borderRadius: 8, fontSize: 11, fontWeight: 700,
                             border: `1px solid ${titrePeriod === id ? C.accent : C.border}`,
@@ -2500,7 +2608,7 @@ export default function PadelTracker() {
                       </div>
 
                       <div style={{ fontSize: 10, color: C.muted }}>
-                        Score = ΔELO + 3×victoires + (% jeux − 50)÷2{titrePeriod !== "mois" ? " · cumul des mois (0 si mois non joué)" : " · min. 2 matchs dans le mois"} · réservé aux joueurs classés ({MIN_MATCHES}+ matchs)
+                        Score = ΔELO + 5×victoires + (% jeux − 50)÷2{titrePeriod !== "mois" ? " · cumul des périodes de la saison" : " · période du 21 au 21 · min. 2 matchs"} · réservé aux joueurs classés ({MIN_MATCHES}+ matchs)
                       </div>
 
                       {/* Course en cours */}
@@ -2512,7 +2620,7 @@ export default function PadelTracker() {
                           </div>
                           <div style={{ marginTop: 6 }}>
                             {currentRace.slice(0, 5).map((r, i) => {
-                              const rc = ["#c8a84b", "#9eaebd", "#c07a3a"][i] || null;
+                              const rc = ["#E9F555", "#9eaebd", "#c07a3a"][i] || null;
                               const detail = titrePeriod === "mois" ? monthly[cfg.currentKey].find(x => x.id === r.id) : null;
                               return (
                                 <div key={r.id} style={{
@@ -2537,7 +2645,7 @@ export default function PadelTracker() {
 
                       {/* ── Trophées de l'année (volet Année uniquement) ── */}
                       {titrePeriod === "annee" && (() => {
-                        const year = parseInt(cfg.currentKey);
+                        const year = cfg.currentKey;
                         const { attaquant, defenseur, progression } = computeYearTrophies(players, matches, year);
                         const Trophy = ({ icon, title, sub, color, top3, valueFmt, empty }) => (
                           <div className="tile-press" onClick={() => top3.length > 0 && setActiveRecord({
@@ -2563,18 +2671,18 @@ export default function PadelTracker() {
                         );
                         return (
                           <>
-                            <div style={{ fontFamily: "'Bebas Neue'", fontSize: 18, letterSpacing: 2, color: C.accent, marginTop: 6 }}>🏆 TROPHÉES {year}</div>
-                            <div style={{ fontSize: 10, color: C.muted, marginBottom: 4 }}>Remis à zéro chaque année · appuie pour le top 5</div>
-                            <Trophy icon="⚔️" title="ATTAQUANT DE L'ANNÉE" sub="Jeux gagnés par set · min. 5 matchs" color={C.red}
-                              top3={attaquant} valueFmt={v => v.toFixed(1)} empty="Aucun joueur à 5 matchs cette année." />
-                            <Trophy icon="🧱" title="DÉFENSEUR DE L'ANNÉE" sub="Jeux encaissés par set · min. 5 matchs" color={C.blue}
-                              top3={defenseur} valueFmt={v => v.toFixed(1)} empty="Aucun joueur à 5 matchs cette année." />
-                            <Trophy icon="📈" title="PROGRESSION DE L'ANNÉE" sub={year === 2026 ? "Gain d'ELO depuis le 3e match" : "Gain d'ELO sur l'année"} color={C.green}
+                            <div style={{ fontFamily: "'Bebas Neue'", fontSize: 18, letterSpacing: 2, color: C.accent, marginTop: 6 }}>🏆 TROPHÉES {seasonLabel(year)}</div>
+                            <div style={{ fontSize: 10, color: C.muted, marginBottom: 4 }}>Remis à zéro chaque saison · appuie pour le top 5</div>
+                            <Trophy icon="⚔️" title="ATTAQUANT DE LA SAISON" sub="Jeux gagnés par set · min. 5 matchs" color={C.red}
+                              top3={attaquant} valueFmt={v => v.toFixed(1)} empty="Aucun joueur à 5 matchs cette saison." />
+                            <Trophy icon="🧱" title="DÉFENSEUR DE LA SAISON" sub="Jeux encaissés par set · min. 5 matchs" color={C.blue}
+                              top3={defenseur} valueFmt={v => v.toFixed(1)} empty="Aucun joueur à 5 matchs cette saison." />
+                            <Trophy icon="📈" title="PROGRESSION DE LA SAISON" sub={`Gain d'ELO depuis le départ · min. ${MIN_MATCHES} matchs`} color={C.green}
                               top3={progression} valueFmt={v => `${v >= 0 ? "+" : ""}${v}`} empty="Pas encore assez de matchs." />
 
                             {/* Palmarès des trophées des années passées (top 3 archivé) */}
                             {(() => {
-                              const allYears = [...new Set(matches.map(m => new Date(m.date).getFullYear()))].filter(y => y < year).sort((a, b) => b - a);
+                              const allYears = [...new Set(matches.map(m => seasonOfDate(m.date)))].filter(y => y < year).sort().reverse();
                               if (allYears.length === 0) return null;
                               const line = (yr, icon, title, color, top3, valueFmt) => top3.length > 0 ? (
                                 <div className="tile-press" onClick={() => setActiveRecord({
@@ -2595,7 +2703,7 @@ export default function PadelTracker() {
                                     const t = computeYearTrophies(players, matches, yr);
                                     return (
                                       <div key={yr} style={{ marginTop: 6 }}>
-                                        <div style={{ fontSize: 12, fontWeight: 700, color: C.accent, marginBottom: 4 }}>{yr}</div>
+                                        <div style={{ fontSize: 12, fontWeight: 700, color: C.accent, marginBottom: 4 }}>Saison {seasonLabel(yr)}</div>
                                         {line(yr, "⚔️", "ATTAQUANT", C.red, t.attaquant, v => v.toFixed(1))}
                                         {line(yr, "🧱", "DÉFENSEUR", C.blue, t.defenseur, v => v.toFixed(1))}
                                         {line(yr, "📈", "PROGRESSION", C.green, t.progression, v => `${v >= 0 ? "+" : ""}${v}`)}
@@ -2703,7 +2811,7 @@ export default function PadelTracker() {
                         <div style={{ fontSize: 11, color: C.muted, fontWeight: 600, letterSpacing: 1, marginBottom: 10 }}>FRISE DES RÈGNES</div>
                         <div style={{ display: "flex", borderRadius: 6, overflow: "hidden", height: 28 }}>
                           {reigns.map((r, i) => {
-                            const reignColors = ["#c8a84b", "#52D17C", "#C4623A", "#9eaebd", "#c07a3a", "#8B6FC4"];
+                            const reignColors = ["#E9F555", "#52D17C", "#C4623A", "#9eaebd", "#c07a3a", "#8B6FC4"];
                             // color per unique player
                             const playerIds = [...new Set(reigns.map(x => x.id))];
                             const color = reignColors[playerIds.indexOf(r.id) % reignColors.length];
@@ -2723,7 +2831,7 @@ export default function PadelTracker() {
                         </div>
                         <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 10 }}>
                           {[...new Set(reigns.map(x => x.id))].map((id, i) => {
-                            const reignColors = ["#c8a84b", "#52D17C", "#C4623A", "#9eaebd", "#c07a3a", "#8B6FC4"];
+                            const reignColors = ["#E9F555", "#52D17C", "#C4623A", "#9eaebd", "#c07a3a", "#8B6FC4"];
                             return (
                               <span key={id} style={{ fontSize: 10, color: reignColors[i % reignColors.length], fontWeight: 600 }}>
                                 ■ {pName(id)}
@@ -2762,7 +2870,7 @@ export default function PadelTracker() {
                           const st = eloStats.find(s => s.id === p.id);
                           return st && st.played >= MIN_MATCHES;
                         });
-                        const chartColors = ["#c8a84b", "#52D17C", "#C4623A", "#9eaebd", "#c07a3a", "#8B6FC4", "#5BC4B8", "#C45B9B", "#8FC45B", "#C4C45B"];
+                        const chartColors = ["#E9F555", "#52D17C", "#C4623A", "#9eaebd", "#c07a3a", "#8B6FC4", "#5BC4B8", "#C45B9B", "#8FC45B", "#C4C45B"];
                         const W = 300, H = 160, PAD = 14;
                         // Build series: start at 1000, then each snapshot
                         const series = activePlayers.map((p, pi) => {
@@ -2816,9 +2924,9 @@ export default function PadelTracker() {
           {/* ── NOUVEAU MATCH ── */}
           {tab === "match" && (
             <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-              {players.length < 4 && (
+              {players.length < 2 && (
                 <div style={{ background: C.accent + "15", border: `1px solid ${C.accent}44`, borderRadius: 8, padding: 12, fontSize: 13, color: C.accent }}>
-                  Il faut au moins 4 joueurs. Ajoute-les dans "Joueurs".
+                  Il faut au moins 2 joueurs. Ajoute-les dans "Joueurs".
                 </div>
               )}
 
@@ -2834,19 +2942,28 @@ export default function PadelTracker() {
                 const bSetsF = matchForm.sets.filter(s => parseInt(s.b) > parseInt(s.a)).length;
                 const totalF = aSetsF + bSetsF;
                 const kMultF = (matchForm.superTieBreak ? 0.70 : totalF === 1 ? 0.70 : totalF === 2 ? 1.0 : 0.85) * (soloF && sport !== "tennis" ? 1.25 : 1);
-                const gainA = Math.round(kFor({ sport }, eloStats.find(s => s.id === matchForm.a1)?.played || 0) * kMultF * (1 - expA));
-                const gainB = Math.round(kFor({ sport }, eloStats.find(s => s.id === matchForm.b1)?.played || 0) * kMultF * expA);
+                const kA = kFor({ sport }, 0) * kMultF;
+                const winA = Math.round(kA * (1 - expA)), lossA = Math.round(kA * expA);
+                const winB = Math.round(kA * expA), lossB = Math.round(kA * (1 - expA));
+                const pA = Math.round(expA * 100);
+                const rk = id => players.find(p => p.id === id)?.tennisRank;
+                const Line = ({ ids, avg, win, loss, pct }) => (
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 6, gap: 8 }}>
+                    <span style={{ minWidth: 0 }}>
+                      <b style={{ color: C.text }}>{ids.map(pName).join(" / ")}</b>{rk(ids[0]) && <span style={{ marginLeft: 6, fontSize: 9, fontWeight: 700, color: C.muted, border: `1px solid ${C.border}`, borderRadius: 3, padding: "0 3px" }}>{rk(ids[0])}</span>}
+                      <span style={{ color: C.muted }}> · {avg}</span>
+                    </span>
+                    <span style={{ flexShrink: 0, textAlign: "right" }}>
+                      <b style={{ color: C.accent, fontSize: 14 }}>{pct}%</b>
+                      <span style={{ color: C.green }}> +{win}</span><span style={{ color: C.muted }}> / </span><span style={{ color: C.red }}>−{loss}</span>
+                    </span>
+                  </div>
+                );
                 return (
                   <div style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 8, padding: 12, fontSize: 12 }}>
-                    <div style={{ color: C.muted, marginBottom: 6, fontWeight: 600, letterSpacing: 1, fontSize: 11 }}>APERÇU ELO (si 2-0)</div>
-                    <div style={{ display: "flex", justifyContent: "space-between" }}>
-                      <span><b style={{ color: C.text }}>{tm(matchForm.a1, matchForm.a2).map(pName).join(" / ")}</b> <span style={{ color: C.muted }}>moy. {avgA}</span></span>
-                      <span style={{ color: C.green }}>+{gainA} si win</span>
-                    </div>
-                    <div style={{ display: "flex", justifyContent: "space-between", marginTop: 4 }}>
-                      <span><b style={{ color: C.text }}>{tm(matchForm.b1, matchForm.b2).map(pName).join(" / ")}</b> <span style={{ color: C.muted }}>moy. {avgB}</span></span>
-                      <span style={{ color: C.green }}>+{gainB} si win</span>
-                    </div>
+                    <div style={{ color: C.muted, fontWeight: 600, letterSpacing: 1, fontSize: 11 }}>PRÉVISION · chance de victoire et ELO (si 2-0)</div>
+                    <Line ids={tm(matchForm.a1, matchForm.a2)} avg={avgA} win={winA} loss={lossA} pct={pA} />
+                    <Line ids={tm(matchForm.b1, matchForm.b2)} avg={avgB} win={winB} loss={lossB} pct={100 - pA} />
                   </div>
                 );
               })()}
@@ -2871,9 +2988,9 @@ export default function PadelTracker() {
                   {(soloMode ? ["a1"] : ["a1", "a2"]).map(field => (
                     <select key={field} value={matchForm[field]} onChange={e => setMatchForm(f => ({ ...f, [field]: e.target.value }))}>
                       <option value="">— Joueur —</option>
-                      {players.map(p => (
+                      {[...players].sort((a, b) => a.name.localeCompare(b.name)).map(p => (
                         <option key={p.id} value={p.id} disabled={tm(matchForm.a1, matchForm.a2, matchForm.b1, matchForm.b2).filter(x => x !== matchForm[field]).includes(p.id)}>
-                          {p.name} ({eloStats.find(s => s.id === p.id)?.elo ?? ELO_START})
+                          {p.name}{p.tennisRank ? ` · ${p.tennisRank}` : ""} ({eloStats.find(s => s.id === p.id)?.elo ?? ELO_START})
                         </option>
                       ))}
                     </select>
@@ -2889,9 +3006,9 @@ export default function PadelTracker() {
                   {(soloMode ? ["b1"] : ["b1", "b2"]).map(field => (
                     <select key={field} value={matchForm[field]} onChange={e => setMatchForm(f => ({ ...f, [field]: e.target.value }))}>
                       <option value="">— Joueur —</option>
-                      {players.map(p => (
+                      {[...players].sort((a, b) => a.name.localeCompare(b.name)).map(p => (
                         <option key={p.id} value={p.id} disabled={tm(matchForm.a1, matchForm.a2, matchForm.b1, matchForm.b2).filter(x => x !== matchForm[field]).includes(p.id)}>
-                          {p.name} ({eloStats.find(s => s.id === p.id)?.elo ?? ELO_START})
+                          {p.name}{p.tennisRank ? ` · ${p.tennisRank}` : ""} ({eloStats.find(s => s.id === p.id)?.elo ?? ELO_START})
                         </option>
                       ))}
                     </select>
@@ -2917,43 +3034,14 @@ export default function PadelTracker() {
                     </div>
                   ))}
                   <button onClick={addSet} style={{ background: "transparent", border: `1px dashed ${C.border}`, color: C.muted, padding: "6px", fontSize: 12 }}>+ Set</button>
-                  {/* Super Tie-Break toggle — visible only when score is 1-1 with exactly 2 sets */}
-                  {(() => {
-                    const firstTwo = matchForm.sets.slice(0, 2);
-                    const aSets = firstTwo.filter(s => parseInt(s.a) > parseInt(s.b)).length;
-                    const bSets = firstTwo.filter(s => parseInt(s.b) > parseInt(s.a)).length;
-                    const is11 = aSets === 1 && bSets === 1 && matchForm.sets.length <= 3;
-                    if (!is11) return null;
-                    return (
-                      <div
-                        onClick={() => setMatchForm(f => ({ ...f, superTieBreak: !f.superTieBreak }))}
-                        style={{
-                          display: "flex", alignItems: "center", gap: 10, marginTop: 4,
-                          background: matchForm.superTieBreak ? C.accent + "18" : C.surface,
-                          border: `1px solid ${matchForm.superTieBreak ? C.accent : C.border}`,
-                          borderRadius: 8, padding: "10px 12px", cursor: "pointer"
-                        }}>
-                        <div style={{
-                          width: 36, height: 20, borderRadius: 10,
-                          background: matchForm.superTieBreak ? C.accent : C.border,
-                          position: "relative", transition: "background .2s", flexShrink: 0
-                        }}>
-                          <div style={{
-                            position: "absolute", top: 2, left: matchForm.superTieBreak ? 18 : 2,
-                            width: 16, height: 16, borderRadius: "50%", background: "#fff",
-                            transition: "left .2s"
-                          }} />
-                        </div>
-                        <div>
-                          <div style={{ fontSize: 13, fontWeight: 600, color: matchForm.superTieBreak ? C.accent : C.text }}>Super Tie-Break</div>
-                          <div style={{ fontSize: 11, color: C.muted }}>Ajoute le score du TB à 10 pts en Set 3 · ×0.70</div>
-                        </div>
-                      </div>
-                    );
-                  })()}
+                  <div style={{ fontSize: 11, color: C.muted }}>Un 3e set décisif (super tie-break) s'écrit comme un set normal, par exemple 7-6.</div>
                 </div>
               </div>
 
+              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                <span style={{ fontSize: 12, color: C.muted, flexShrink: 0 }}>📅 Date du match</span>
+                <input type="date" value={matchForm.date} max={todayStr()} onChange={e => setMatchForm(f => ({ ...f, date: e.target.value }))} />
+              </div>
               <input placeholder="Note (optionnel)" value={matchForm.note} onChange={e => setMatchForm(f => ({ ...f, note: e.target.value }))} />
 
               <button onClick={submitMatch}
@@ -2964,64 +3052,191 @@ export default function PadelTracker() {
           )}
 
           {/* ── HISTORIQUE ── */}
-          {tab === "history" && (
+          {tab === "history" && (() => {
+            // Gain / perte d'ELO par match
+            const sortedAll = [...matches].map((m, i) => ({ id: m.id, i, date: m.date })).sort((a, b) => new Date(a.date) - new Date(b.date) || a.i - b.i);
+            const snaps = eloStats.snapshots || [];
+            const deltaOf = {};
+            sortedAll.forEach((x, idx) => {
+              const cur = snaps[idx], prev = idx > 0 ? snaps[idx - 1] : null;
+              deltaOf[x.id] = id => {
+                if (!cur) return null;
+                const before = prev ? (prev[id] ?? startOf(players.find(p => p.id === id))) : startOf(players.find(p => p.id === id));
+                return (cur[id] ?? before) - before;
+              };
+            });
+            const rankOf = id => players.find(p => p.id === id)?.tennisRank;
+            const Rk = ({ id }) => rankOf(id) ? <span style={{ marginLeft: 5, fontSize: 9, fontWeight: 700, color: C.muted, border: `1px solid ${C.border}`, borderRadius: 3, padding: "0 3px" }}>{rankOf(id)}</span> : null;
+            const Dl = ({ mid, id }) => { const d = deltaOf[mid]?.(id); return d == null ? null : <div style={{ fontSize: 11, fontWeight: 700, color: d > 0 ? C.green : d < 0 ? C.red : C.muted, marginTop: 2 }}>{d > 0 ? "+" : ""}{d} ELO</div>; };
+            const shown = [...matches].filter(m => !histFilter || tm(m.a1, m.a2, m.b1, m.b2).includes(histFilter))
+              .sort((a, b) => new Date(b.date) - new Date(a.date));
+            const dayKey = m => { const d = new Date(m.date); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+            const dayLabel = k => { const [y, mo, d] = k.split("-").map(Number); const t = new Date(y, mo - 1, d).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" }); return t.charAt(0).toUpperCase() + t.slice(1); };
+            const groups = [];
+            shown.forEach(m => { const k = dayKey(m); const g = groups[groups.length - 1]; if (g && g.k === k) g.items.push(m); else groups.push({ k, items: [m] }); });
+            return (
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
               <h2 style={{ fontFamily: "'Bebas Neue'", fontSize: 20, letterSpacing: 2, color: C.accent, marginBottom: 4 }}>
-                HISTORIQUE · {matches.length} matchs
+                HISTORIQUE · {shown.length}{histFilter ? ` / ${matches.length}` : ""} matchs
               </h2>
-              {matches.length === 0 && <p style={{ color: C.muted, fontSize: 13 }}>Aucun match enregistré.</p>}
-              {[...matches].sort((a, b) => new Date(b.date) - new Date(a.date)).map(m => {
-                const aSets = m.sets.filter(s => s.a > s.b).length;
-                const bSets = m.sets.filter(s => s.b > s.a).length;
-                const aWin = aSets > bSets;
-                const dateStr = new Date(m.date).toLocaleDateString("fr-FR", { day: "2-digit", month: "short", year: "numeric" });
-                return (
-                  <div key={m.id} style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 10, padding: 14 }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
-                      <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                        <span style={{ fontSize: 11, color: C.muted }}>{dateStr}</span>
-                        {m.superTieBreak && <span style={{ fontSize: 10, fontWeight: 700, color: C.accent, background: C.accent + "18", border: `1px solid ${C.accent}44`, borderRadius: 4, padding: "1px 6px" }}>STB</span>}
-                        {isSolo(m) && sport !== "tennis" && <span style={{ fontSize: 10, fontWeight: 700, color: C.green, background: C.green + "18", border: `1px solid ${C.green}44`, borderRadius: 4, padding: "1px 6px" }}>1v1</span>}
-                      </div>
-                      {isAdmin && (
-                        <div style={{ display: "flex", gap: 4, alignItems: "center" }}>
-                          {editDateId === m.id ? (
-                            <input type="date" defaultValue={(() => { const d = new Date(m.date); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; })()}
-                              onChange={e => { updateMatchDate(m.id, e.target.value); setEditDateId(null); }}
-                              onBlur={() => setEditDateId(null)} autoFocus
-                              style={{ fontSize: 11, padding: "2px 4px" }} />
-                          ) : (
-                            <button onClick={() => setEditDateId(m.id)} style={{ background: "transparent", color: C.muted, fontSize: 13, padding: "2px 6px" }}>✎</button>
+              <select value={histFilter} onChange={e => setHistFilter(e.target.value)}>
+                <option value="">Tous les joueurs</option>
+                {[...players].sort((a, b) => a.name.localeCompare(b.name)).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </select>
+              {shown.length === 0 && <p style={{ color: C.muted, fontSize: 13 }}>Aucun match enregistré.</p>}
+              {groups.map(g => (
+                <div key={g.k} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1.5, color: C.muted, marginTop: 6 }}>{dayLabel(g.k).toUpperCase()} · {g.items.length} match{g.items.length > 1 ? "s" : ""}</div>
+                  {g.items.map(m => {
+                    const aSets = m.sets.filter(s => s.a > s.b).length;
+                    const bSets = m.sets.filter(s => s.b > s.a).length;
+                    const aWin = aSets > bSets;
+                    const idA = tm(m.a1, m.a2)[0], idB = tm(m.b1, m.b2)[0];
+                    const editing = editMatchId === m.id && editForm;
+                    return (
+                      <div key={m.id} style={{ background: C.card, border: `1px solid ${editing ? C.accent : C.border}`, borderRadius: 10, padding: 14 }}>
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+                          <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                            <span style={{ fontSize: 11, color: C.muted }}>{new Date(m.date).toLocaleDateString("fr-FR", { day: "2-digit", month: "short" })}</span>
+                            {m.superTieBreak && <span style={{ fontSize: 10, fontWeight: 700, color: C.accent, background: C.accent + "18", border: `1px solid ${C.accent}44`, borderRadius: 4, padding: "1px 6px" }}>STB</span>}
+                          </div>
+                          {isAdmin && !editing && (
+                            <div style={{ display: "flex", gap: 4, alignItems: "center" }}>
+                              {editDateId === m.id ? (
+                                <input type="date" defaultValue={dayKey(m)}
+                                  onChange={e => { updateMatchDate(m.id, e.target.value); setEditDateId(null); }}
+                                  onBlur={() => setEditDateId(null)} autoFocus
+                                  style={{ fontSize: 11, padding: "2px 4px" }} />
+                              ) : (
+                                <>
+                                  <button onClick={() => startEdit(m)} style={{ background: "transparent", color: C.muted, fontSize: 12, padding: "2px 6px" }}>✏️</button>
+                                  <button onClick={() => setEditDateId(m.id)} style={{ background: "transparent", color: C.muted, fontSize: 13, padding: "2px 6px" }}>📅</button>
+                                </>
+                              )}
+                              <button onClick={() => deleteMatch(m.id)} style={{ background: "transparent", color: C.muted, fontSize: 11, padding: "2px 6px" }}>✕</button>
+                            </div>
                           )}
-                          <button onClick={() => deleteMatch(m.id)} style={{ background: "transparent", color: C.muted, fontSize: 11, padding: "2px 6px" }}>✕</button>
                         </div>
-                      )}
-                    </div>
-                    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                      <div style={{ flex: 1, textAlign: "right" }}>
-                        <span style={{ fontSize: 13, fontWeight: 600, color: aWin ? C.green : C.text }}>{tm(m.a1, m.a2).map(pName).join(" / ")}</span>
-                        {aWin && <span style={{ marginLeft: 6 }}><Badge label="WIN" color={C.green} /></span>}
+                        {editing ? (
+                          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                            {[["a1", "Joueur A"], ["b1", "Joueur B"]].map(([field, lbl]) => (
+                              <select key={field} value={editForm[field]} onChange={e => setEditForm(f => ({ ...f, [field]: e.target.value }))}>
+                                <option value="">{lbl}</option>
+                                {players.map(p => <option key={p.id} value={p.id} disabled={p.id === editForm[field === "a1" ? "b1" : "a1"]}>{p.name}</option>)}
+                              </select>
+                            ))}
+                            {editForm.sets.map((s, i) => (
+                              <div key={i} style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                                <span style={{ fontSize: 11, color: C.muted, width: 46 }}>{`Set ${i + 1}`}</span>
+                                <input type="number" inputMode="numeric" value={s.a} onChange={e => setEditForm(f => ({ ...f, sets: f.sets.map((x, k) => k === i ? { ...x, a: e.target.value } : x) }))} />
+                                <span style={{ color: C.muted }}>–</span>
+                                <input type="number" inputMode="numeric" value={s.b} onChange={e => setEditForm(f => ({ ...f, sets: f.sets.map((x, k) => k === i ? { ...x, b: e.target.value } : x) }))} />
+                              </div>
+                            ))}
+                            <input placeholder="Note (optionnel)" value={editForm.note} onChange={e => setEditForm(f => ({ ...f, note: e.target.value }))} />
+                            <div style={{ display: "flex", gap: 8 }}>
+                              <button onClick={saveEdit} style={{ flex: 1, background: C.accent, color: "#080E0A", fontWeight: 700, padding: "10px" }}>Enregistrer</button>
+                              <button onClick={() => { setEditMatchId(null); setEditForm(null); }} style={{ flex: 1, background: C.border, color: C.muted, padding: "10px" }}>Annuler</button>
+                            </div>
+                          </div>
+                        ) : (
+                          <>
+                            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                              <div style={{ flex: 1, textAlign: "right" }}>
+                                <div>
+                                  <span style={{ fontSize: 13, fontWeight: 600, color: aWin ? C.green : C.text }}>{tm(m.a1, m.a2).map(pName).join(" / ")}</span>
+                                  <Rk id={idA} />
+                                </div>
+                                <Dl mid={m.id} id={idA} />
+                              </div>
+                              <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 4, minWidth: 80 }}>
+                                <SetScore sets={m.sets} />
+                                <span style={{ fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, fontSize: 20, color: C.accent, letterSpacing: 1 }}>{aSets} — {bSets}</span>
+                              </div>
+                              <div style={{ flex: 1 }}>
+                                <div>
+                                  <span style={{ fontSize: 13, fontWeight: 600, color: !aWin ? C.green : C.text }}>{tm(m.b1, m.b2).map(pName).join(" / ")}</span>
+                                  <Rk id={idB} />
+                                </div>
+                                <Dl mid={m.id} id={idB} />
+                              </div>
+                            </div>
+                            {m.note && <div style={{ marginTop: 8, fontSize: 12, color: C.muted, fontStyle: "italic" }}>{m.note}</div>}
+                          </>
+                        )}
                       </div>
-                      <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 4, minWidth: 80 }}>
-                        <SetScore sets={m.sets} />
-                        <span style={{ fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, fontSize: 20, color: C.accent, letterSpacing: 1 }}>{aSets} — {bSets}</span>
-                      </div>
-                      <div style={{ flex: 1 }}>
-                        {!aWin && <span style={{ marginRight: 6 }}><Badge label="WIN" color={C.green} /></span>}
-                        <span style={{ fontSize: 13, fontWeight: 600, color: !aWin ? C.green : C.text }}>{tm(m.b1, m.b2).map(pName).join(" / ")}</span>
-                      </div>
-                    </div>
-                    {m.note && <div style={{ marginTop: 8, fontSize: 12, color: C.muted, fontStyle: "italic" }}>{m.note}</div>}
-                  </div>
-                );
-              })}
+                    );
+                  })}
+                </div>
+              ))}
             </div>
-          )}
+            );
+          })()}
 
           {/* ── JOUEURS ── */}
           {tab === "players" && (
             <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
               <h2 style={{ fontFamily: "'Bebas Neue'", fontSize: 20, letterSpacing: 2, color: C.accent }}>GÉRER LES JOUEURS</h2>
+
+              {isAdmin && sport === "tennis" && !allPlayers.some(p => p.tennisRank) && (
+                <button onClick={importTennis} style={{ background: C.accent, color: "#080E0A", padding: "12px 16px", fontWeight: 700 }}>
+                  📥 Importer les {TENNIS_IMPORT.length} joueurs de tennis
+                </button>
+              )}
+              {isAdmin && (
+                <div style={{ display: "flex", gap: 8 }}>
+                  <input placeholder="Nom du joueur" value={newPlayer} onChange={e => setNewPlayer(e.target.value)} onKeyDown={e => e.key === "Enter" && addPlayer()} />
+                  {sport === "tennis" && (
+                    <select value={newRank} onChange={e => setNewRank(e.target.value)} style={{ background: C.surface, color: C.text, border: `1px solid ${C.border}`, borderRadius: 8, padding: "0 6px" }}>
+                      {TENNIS_RANKS.map(r => <option key={r} value={r}>{r}</option>)}
+                    </select>
+                  )}
+                  <button onClick={addPlayer} style={{ background: C.accent, color: "#080E0A", padding: "8px 16px", whiteSpace: "nowrap" }}>Ajouter</button>
+                </div>
+              )}
+              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                {players.length === 0 && <p style={{ color: C.muted, fontSize: 13 }}>Aucun joueur encore.</p>}
+                {[...players].sort((a, b) => a.name.localeCompare(b.name)).map(p => {
+                  const st = eloStats.find(s => s.id === p.id);
+                  const editing = editNameId === p.id;
+                  const ini = (() => { const w = p.name.trim().split(/\s+/); return ((w[0]?.[0] || "") + (w.length > 1 ? w[w.length - 1][0] : "")).toUpperCase(); })();
+                  return (
+                    <div key={p.id} style={{ display: "flex", alignItems: "center", background: C.card, border: `1px solid ${C.border}`, borderRadius: 8, padding: "10px 14px", gap: 10 }}>
+                      {editing ? (
+                        <>
+                          <input value={editNameVal} onChange={e => setEditNameVal(e.target.value)}
+                            onKeyDown={e => { if (e.key === "Enter") { renamePlayer(p.id, editNameVal); setEditNameId(null); } }}
+                            autoFocus style={{ flex: 1, fontSize: 14 }} />
+                          <button onClick={() => { renamePlayer(p.id, editNameVal); setEditNameId(null); }} style={{ background: C.green + "22", color: C.green, padding: "4px 10px", fontSize: 12 }}>✓</button>
+                          <button onClick={() => setEditNameId(null)} style={{ background: C.border, color: C.muted, padding: "4px 10px", fontSize: 12 }}>✕</button>
+                        </>
+                      ) : (
+                        <>
+                          <span style={{ width: 32, height: 32, borderRadius: "50%", background: C.surface, border: `1px solid ${C.accent}66`, color: C.accent, fontSize: 12, fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{ini}</span>
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <div style={{ fontSize: 14, fontWeight: 600 }}>{p.name}</div>
+                            <div style={{ fontSize: 11, color: C.muted, marginTop: 2, display: "flex", alignItems: "center", gap: 6 }}>
+                              {p.tennisRank && (isAdmin && (st?.played || 0) === 0 ? (
+                                <select value={p.tennisRank} onChange={e => setPlayerRank(p.id, e.target.value)} style={{ background: C.surface, color: C.accent, border: `1px solid ${C.border}`, borderRadius: 6, padding: "1px 4px", fontSize: 11, width: "auto" }}>
+                                  {TENNIS_RANKS.map(r => <option key={r} value={r}>{r}</option>)}
+                                </select>
+                              ) : <span style={{ fontWeight: 700, color: C.accent }}>{p.tennisRank}{isAdmin ? " 🔒" : ""}</span>)}
+                              <span>départ {p.tennisRank ? tennisStartElo(p.tennisRank) : "—"} · {st?.played || 0} match{st?.played !== 1 ? "s" : ""}</span>
+                            </div>
+                          </div>
+                          <span style={{ fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, fontSize: 18, color: C.accent }}>{st?.elo ?? ELO_START}</span>
+                          {isAdmin && (
+                            <>
+                              <button onClick={() => { setEditNameId(p.id); setEditNameVal(p.name); }} style={{ background: "transparent", color: C.muted, fontSize: 14, padding: "4px 6px" }}>✎</button>
+                              <button onClick={() => removePlayer(p.id)} style={{ background: C.red + "22", color: C.red, padding: "4px 10px", fontSize: 12 }}>Retirer</button>
+                            </>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
 
               {/* ── Carte admin ── */}
               <div style={{ background: C.card, border: `1px solid ${isAdmin ? C.green + "66" : C.border}`, borderRadius: 10, padding: 14 }}>
@@ -3051,54 +3266,6 @@ export default function PadelTracker() {
                 )}
                 {syncing && <div style={{ fontSize: 11, color: C.accent, marginTop: 8 }}>⏳ Synchronisation…</div>}
                 {cloudError && <div style={{ fontSize: 11, color: C.red, marginTop: 8 }}>⚠️ Connexion au cloud impossible — données par défaut affichées.</div>}
-              </div>
-              {isAdmin && sport === "tennis" && !allPlayers.some(p => p.tennisRank) && (
-                <button onClick={importTennis} style={{ background: C.accent, color: "#080E0A", padding: "12px 16px", fontWeight: 700 }}>
-                  📥 Importer les {TENNIS_IMPORT.length} joueurs de tennis
-                </button>
-              )}
-              {isAdmin && (
-                <div style={{ display: "flex", gap: 8 }}>
-                  <input placeholder="Nom du joueur" value={newPlayer} onChange={e => setNewPlayer(e.target.value)} onKeyDown={e => e.key === "Enter" && addPlayer()} />
-                  {sport === "tennis" && (
-                    <select value={newRank} onChange={e => setNewRank(e.target.value)} style={{ background: C.surface, color: C.text, border: `1px solid ${C.border}`, borderRadius: 8, padding: "0 6px" }}>
-                      {TENNIS_RANKS.map(r => <option key={r} value={r}>{r}</option>)}
-                    </select>
-                  )}
-                  <button onClick={addPlayer} style={{ background: C.accent, color: "#080E0A", padding: "8px 16px", whiteSpace: "nowrap" }}>Ajouter</button>
-                </div>
-              )}
-              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                {players.length === 0 && <p style={{ color: C.muted, fontSize: 13 }}>Aucun joueur encore.</p>}
-                {players.map(p => {
-                  const st = eloStats.find(s => s.id === p.id);
-                  const editing = editNameId === p.id;
-                  return (
-                    <div key={p.id} style={{ display: "flex", alignItems: "center", background: C.card, border: `1px solid ${C.border}`, borderRadius: 8, padding: "10px 14px", gap: 10 }}>
-                      {editing ? (
-                        <>
-                          <input value={editNameVal} onChange={e => setEditNameVal(e.target.value)}
-                            onKeyDown={e => { if (e.key === "Enter") { renamePlayer(p.id, editNameVal); setEditNameId(null); } }}
-                            autoFocus style={{ flex: 1, fontSize: 14 }} />
-                          <button onClick={() => { renamePlayer(p.id, editNameVal); setEditNameId(null); }} style={{ background: C.green + "22", color: C.green, padding: "4px 10px", fontSize: 12 }}>✓</button>
-                          <button onClick={() => setEditNameId(null)} style={{ background: C.border, color: C.muted, padding: "4px 10px", fontSize: 12 }}>✕</button>
-                        </>
-                      ) : (
-                        <>
-                          <span style={{ flex: 1, fontSize: 14, fontWeight: 600 }}>{p.name}</span>
-                          <span style={{ fontSize: 12, color: C.muted }}>{st?.played || 0} match{st?.played !== 1 ? "s" : ""}</span>
-                          <span style={{ fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, fontSize: 18, color: C.accent }}>{st?.elo ?? ELO_START}</span>
-                          {isAdmin && (
-                            <>
-                              <button onClick={() => { setEditNameId(p.id); setEditNameVal(p.name); }} style={{ background: "transparent", color: C.muted, fontSize: 14, padding: "4px 6px" }}>✎</button>
-                              <button onClick={() => removePlayer(p.id)} style={{ background: C.red + "22", color: C.red, padding: "4px 10px", fontSize: 12 }}>Retirer</button>
-                            </>
-                          )}
-                        </>
-                      )}
-                    </div>
-                  );
-                })}
               </div>
             </div>
           )}
@@ -3171,22 +3338,19 @@ export default function PadelTracker() {
       )}
 
       {/* Player modal */}
-      <PlayerModal player={selectedPlayer} qualifiedOnly={showOnlyQualified} calCount={eloStats.calCount || 0}
+      <PlayerModal player={selectedPlayer} qualifiedOnly={showOnlyQualified} info={players.find(p => p.id === (selectedPlayer || {}).id)} extras={selectedPlayer ? tennisExtras(players, matches) : null}
         monthTitles={(() => {
           if (!selectedPlayer) return [];
-          const { monthly, quarters, years } = computePeriods(players, matches);
+          const { monthly, years } = computePeriods(players, matches);
           const noms = ["", "Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
           const now = new Date();
-          const nowMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-          const nowQ = `${now.getFullYear()}-T${Math.floor(now.getMonth() / 3) + 1}`;
-          const nowYear = `${now.getFullYear()}`;
+          const nowMonth = periodKeyOf(now);
+          const nowYear = seasonOfDate(now);
           const titles = [];
           Object.keys(monthly).sort().filter(m => m < nowMonth && monthly[m][0].id === selectedPlayer.id)
-            .forEach(m => titles.push(`Mois : ${noms[parseInt(m.split("-")[1])]} ${m.split("-")[0]}`));
-          Object.keys(quarters).sort().filter(q => q < nowQ && quarters[q][0].id === selectedPlayer.id)
-            .forEach(q => titles.push(`Trimestre : ${q.replace("-", " ")}`));
+            .forEach(m => titles.push(`Mois : ${periodRangeLabel(m)}`));
           Object.keys(years).sort().filter(y => y < nowYear && years[y][0].id === selectedPlayer.id)
-            .forEach(y => titles.push(`Année : ${y}`));
+            .forEach(y => titles.push(`Saison : ${seasonLabel(y)}`));
           return titles;
         })()}
         onClose={() => setSelectedPlayer(null)} />
