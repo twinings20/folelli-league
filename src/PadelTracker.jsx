@@ -194,7 +194,7 @@ const TENNIS_IMPORT = [
 ];
 const playsSport = (p, sport) => (p.sports || ["padel"]).includes(sport);
 const TENNIS_RANKS = ["NC","40","30/5","30/4","30/3","30/2","30/1","30","15/5","15/4","15/3","15/2","15/1","15","5/6","4/6","3/6","2/6","1/6","0"];
-const tennisStartElo = rank => { const i = TENNIS_RANKS.indexOf(rank); return i < 0 ? 400 : 400 + 100 * i; }; // 100 pts par échelon, 30/1 = 1000 (tennis uniquement)
+const tennisStartElo = rank => { const i = TENNIS_RANKS.indexOf(rank); return i < 0 ? 820 : 820 + 30 * i; }; // 30 pts par échelon, 30/1 = 1000 (tennis uniquement)
 
 function computeElo(players, matches) {
   const ratings = {};
@@ -1708,7 +1708,7 @@ export default function PadelTracker() {
                       <button onClick={() => setShowRules(false)} style={{ background: C.border, color: C.muted, padding: "4px 10px", fontSize: 13 }}>✕</button>
                     </div>
                     <div style={{ fontSize: 13, color: C.textSub, lineHeight: 1.8 }}>
-                      <b style={{ color: C.text }}>ELO</b> — chaque joueur démarre selon son <b>rang FFT</b> : 100 pts par échelon, 30/1 = 1000 (NC = 400, 40 = 500, 30 = 1100, 15/1 = 1600). On gagne ou on perd des points selon le résultat et l'écart avec l'adversaire (K=32). Battre un mieux classé rapporte plus, battre un moins bien classé rapporte moins.<br/>
+                      <b style={{ color: C.text }}>ELO</b> — chaque joueur démarre selon son <b>rang FFT</b> : 30 pts par échelon, 30/1 = 1000 (NC = 820, 30 = 1030, 15/3 = 1120, 15/1 = 1180). Le rang ne sert qu'au départ : ensuite seuls les résultats font bouger l'ELO. On gagne ou on perd des points selon le résultat et l'écart avec l'adversaire (K=32). Battre un mieux classé rapporte plus, battre un moins bien classé rapporte moins.<br/>
                       <b style={{ color: C.text }}>Multiplicateurs</b> — 2 sets secs : ×1.0 · 3 sets : ×0.85 · super tie-break : ×0.70 · 1 set : ×0.70. Matchs en simple uniquement.<br/>
                       <b style={{ color: C.text }}>Qualification</b> — minimum {MIN_MATCHES} matchs joués pour être classé.<br/>
                       <b style={{ color: C.text }}>Badges</b> — rang FFT à côté du nom · petit chiffre sous l'ELO = points gagnés ou perdus depuis le départ · ▲▼ places gagnées/perdues au dernier match · 🔥 série de victoires · ❄️ série de défaites.
