@@ -491,7 +491,13 @@ const recentForm = (matches, pid) => [...matches].map((m, i) => ({ m, i }))
   });
 function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 // Simulation de Monte-Carlo de la fin de saison : renvoie { id: probabilité de finir n°1 }
-function simulateTitle(stats, now, endDate, N = 1500) {
+const _simCache = {};
+function simulateTitle(stats, now, endDate, N = 3000) {
+  const key = stats.map(s => `${s.id}:${s.elo}:${s.played}`).join(",") + `|${endDate.getTime()}|${Math.floor(now / 86400000)}`;
+  if (!_simCache[key]) { for (const k in _simCache) delete _simCache[k]; _simCache[key] = simulateTitleRaw(stats, now, endDate, N); }
+  return _simCache[key];
+}
+function simulateTitleRaw(stats, now, endDate, N) {
   const n = stats.length;
   if (n < 2) return null;
   const R = Math.max(0, (endDate - now) / 86400000);
@@ -503,7 +509,7 @@ function simulateTitle(stats, now, endDate, N = 1500) {
   const a = 30;
   const lam = stats.map(s => (s.played + a * lam0) / (t + a));   // matchs par jour
   const M = lam.reduce((s, x) => s + x, 0) * R / 2;              // matchs attendus d'ici la fin
-  const sd = stats.map(s => 60 / Math.sqrt(1 + s.played));       // incertitude sur le niveau
+  const sd = stats.map(s => 150 / Math.sqrt(1 + s.played));       // incertitude sur le niveau
   const rng = mulberry32(Math.floor(now / 86400000) * 31 + stats.reduce((s, x) => s + x.played, 0));
   const gauss = () => { let u = 0, v = 0; while (u === 0) u = rng(); v = rng(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
   const totalLam = lam.reduce((s, x) => s + x, 0);
@@ -534,7 +540,10 @@ function simulateTitle(stats, now, endDate, N = 1500) {
     let best = 0; for (let q = 1; q < n; q++) if (elo[q] > elo[best]) best = q;
     wins[best]++;
   }
-  stats.forEach((s, i) => { probs[s.id] = wins[i] / N; });
+  // deux joueurs au même ELO et au même nombre de matchs ont exactement la même chance
+  const grp = {};
+  stats.forEach((s, i) => { const k = `${s.elo}:${s.played}`; (grp[k] = grp[k] || []).push(i); });
+  Object.values(grp).forEach(ix => { const avg = ix.reduce((t, i) => t + wins[i], 0) / ix.length / N; ix.forEach(i => { probs[stats[i].id] = avg; }); });
   return probs;
 }
 
@@ -1266,8 +1275,35 @@ export default function PadelTracker() {
   const [h2hB, setH2hB] = useState("");
 
   const DEFAULT_DATA = { players: [], matches: [] };
+  const [viewSeason, setViewSeason] = useState(null);
   const seasonEnd = data.seasonEnd || DEFAULT_SEASON_END;
   const seasonEndDate = new Date(`${seasonEnd}T23:59:59`);
+  const currentSeason = seasonOfDate(new Date());
+  const seasonList = [...new Set([currentSeason, ...(data.matches || []).map(m => seasonOfDate(m.date))])].sort().reverse();
+  const shownSeason = viewSeason === "all" || (viewSeason && seasonList.includes(viewSeason)) ? viewSeason : currentSeason;
+  const renderPills = withAll => {
+    const sel = withAll ? shownSeason : (shownSeason === "all" ? currentSeason : shownSeason);
+    const pill = (key, label) => (
+      <button key={key} onClick={() => setViewSeason(key)} className="tile-press"
+        style={{ background: sel === key ? C.accent : C.card, color: sel === key ? "#09090B" : C.muted,
+          border: `1px solid ${sel === key ? C.accent : C.border}`, borderRadius: 20, padding: "5px 12px", fontSize: 12, fontWeight: 700 }}>
+        {label}
+      </button>
+    );
+    return (
+      <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+        <span style={{ fontSize: 10, color: C.muted, fontWeight: 700, letterSpacing: 1.5, marginRight: 2 }}>SAISON</span>
+        {withAll && pill("all", "Toutes")}
+        {seasonList.map(s => pill(s, `${seasonLabel(s)}${s === currentSeason ? " ●" : ""}`))}
+        {!withAll && sel !== currentSeason && (
+          <span style={{ fontSize: 10, color: C.muted, width: "100%" }}>L'affichage détaillé des saisons passées arrive avec la fin de la 1re saison.</span>
+        )}
+      </div>
+    );
+  };
+  const seasonPills = renderPills(false);
+  const seasonPillsAll = renderPills(true);
+
   const [pending, setPending] = useState([]);
   const reloadPending = () => loadPending().then(setPending);
   useEffect(() => { reloadPending(); }, []);
@@ -1292,6 +1328,9 @@ export default function PadelTracker() {
   const matches = allMatches.filter(m => matchSport(m) === sport);
   const soloMode = sport === "tennis" || matchForm.mode === "solo";
   const eloStats = computeElo(players, matches);
+  const statsSeason = shownSeason;
+  const statsMatches = statsSeason === "all" ? matches : matches.filter(m => seasonOfDate(m.date) === statsSeason);
+  const statsElo = statsSeason === "all" || statsMatches.length === matches.length ? eloStats : computeElo(players, statsMatches);
 
   const isAdmin = adminCode.length > 0;
 
@@ -1776,6 +1815,7 @@ export default function PadelTracker() {
 
           {tab === "ranking" && (
             <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+              {seasonPills}
 
               {/* Ligne info + toggle */}
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
@@ -1784,20 +1824,6 @@ export default function PadelTracker() {
                   <span style={{ width: 15, height: 15, borderRadius: "50%", border: `1px solid ${C.accent}`, color: C.accent, fontSize: 10, display: "inline-flex", alignItems: "center", justifyContent: "center", fontStyle: "italic", fontWeight: 700 }}>i</span>
                   Règles ELO
                 </button>
-                <div onClick={() => setShowOnlyQualified(v => !v)}
-                  style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer",
-                    background: showOnlyQualified ? C.accent + "18" : C.surface,
-                    border: `1px solid ${showOnlyQualified ? C.accent : C.border}`,
-                    borderRadius: 20, padding: "6px 12px" }}>
-                  <div style={{ width: 32, height: 18, borderRadius: 9,
-                    background: showOnlyQualified ? C.accent : C.border, position: "relative", transition: "background .2s", flexShrink: 0 }}>
-                    <div style={{ position: "absolute", top: 2, left: showOnlyQualified ? 16 : 2,
-                      width: 14, height: 14, borderRadius: "50%", background: "#fff", transition: "left .2s" }} />
-                  </div>
-                  <span style={{ fontSize: 12, fontWeight: 600, color: showOnlyQualified ? C.accent : C.muted, whiteSpace: "nowrap" }}>
-                    Éligibles au trophée ({MIN_MATCHES}+ matchs)
-                  </span>
-                </div>
               </div>
 
               {eloStats.length === 0 && (
@@ -1842,9 +1868,6 @@ export default function PadelTracker() {
                               }}>
                                 {p.rankMove > 0 ? `▲${p.rankMove}` : `▼${Math.abs(p.rankMove)}`}
                               </span>
-                            )}
-                            {p.played < MIN_MATCHES && (
-                              <span style={{ fontSize: 10, color: C.muted }}>{p.played}/{MIN_MATCHES} matchs</span>
                             )}
                             {p.streak >= 2 && <StreakBadge streak={p.streak} streakType={p.streakType} />}
                           </div>
@@ -2418,7 +2441,7 @@ export default function PadelTracker() {
           })()}
 
           {/* ── RECORDS ── */}
-          {tab === "records" && (() => {
+          {tab === "records" && ((matches, eloStats) => {
             const pName = id => players.find(p => p.id === id)?.name || "?";
             const sorted = [...matches].map((m,i) => ({...m, _idx:i})).sort((a,b) => new Date(a.date)-new Date(b.date)||a._idx-b._idx);
 
@@ -2668,6 +2691,7 @@ export default function PadelTracker() {
 
             return (
               <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+                {seasonPillsAll}
                 {playerRecords.length === 0 && (
                   <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 20, padding: 18, textAlign: "center" }}>
                     <div style={{ fontSize: 28 }}>📊</div>
@@ -2689,7 +2713,7 @@ export default function PadelTracker() {
                 <RecordModal record={activeRecord} onClose={() => setActiveRecord(null)} />
               </div>
             );
-          })()}
+          })(statsMatches, statsElo)}
 
           {/* ── RÈGNES ── */}
           {tab === "reigns" && (() => {
@@ -2770,6 +2794,7 @@ export default function PadelTracker() {
             })();
             return (
               <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                {seasonPills}
 
                 {/* ── Sous-menu ── */}
                 <div style={{ display: "flex", background: C.surface, border: `1px solid ${C.border}`, borderRadius: 16, padding: 4, gap: 4 }}>
@@ -2892,19 +2917,6 @@ export default function PadelTracker() {
                           <>
                             <div style={{ fontFamily: "'Bebas Neue'", fontSize: 18, letterSpacing: 2, color: C.accent, marginTop: 6 }}>🏆 TROPHÉES {seasonLabel(year)}</div>
                             <div style={{ fontSize: 10, color: C.muted, marginBottom: 4 }}>Remis à zéro chaque saison · appuie pour le top 5</div>
-                            <Trophy icon="🏅" title="LE RÉGULIER DE LA SAISON" sub="Le plus souvent en tête du classement du joueur du mois" color={C.accent}
-                              top3={(() => {
-                                const cnt = {}, sc = {};
-                                Object.entries(monthly).forEach(([mo, rows]) => {
-                                  if (seasonOfPeriod(mo) !== String(year)) return;
-                                  const sorted = [...rows].sort((a, b) => b.score - a.score);
-                                  sorted.forEach(r => { sc[r.id] = (sc[r.id] || 0) + r.score; });
-                                  if (sorted.length) cnt[sorted[0].id] = (cnt[sorted[0].id] || 0) + 1;
-                                });
-                                return Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a] || (sc[b] || 0) - (sc[a] || 0))
-                                  .map(id => ({ name: pn(id), played: (eloStats.find(s => s.id === id) || {}).played || 0, val: cnt[id] }));
-                              })()}
-                              valueFmt={v => `${v} mois en tête`} empty="Pas encore de joueur du mois." />
                             <Trophy icon="⚔️" title="ATTAQUANT DE LA SAISON" sub="Jeux gagnés par set · min. 5 matchs" color={C.red}
                               top3={attaquant} valueFmt={v => v.toFixed(1)} empty="Aucun joueur à 5 matchs cette saison." />
                             <Trophy icon="🧱" title="DÉFENSEUR DE LA SAISON" sub="Jeux encaissés par set · min. 5 matchs" color={C.blue}
@@ -3081,7 +3093,7 @@ export default function PadelTracker() {
                           </div>
                         )}
                         <div style={{ fontSize: 10, color: C.muted, marginTop: 8, lineHeight: 1.5 }}>
-                          Estimation : on joue la fin de saison 1 500 fois en tenant compte de l'ELO, du rythme de jeu de chacun et de l'incertitude sur les joueurs qui ont peu joué. Elle bouge après chaque match.
+                          Estimation : on joue la fin de saison 3 000 fois en tenant compte de l'ELO, du rythme de jeu de chacun et de l'incertitude sur les joueurs qui ont peu joué. Elle bouge après chaque match.
                         </div>
                       </div>
 
@@ -3501,15 +3513,21 @@ export default function PadelTracker() {
               {/* ── Carte admin ── */}
               <div style={{ background: C.card, border: `1px solid ${isAdmin ? C.green + "66" : C.border}`, borderRadius: 16, padding: 14 }}>
                 {isAdmin ? (
+                  <>
                   <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
                     <div>
                       <div style={{ fontSize: 13, fontWeight: 700, color: C.green }}>🔓 Mode admin actif</div>
-                      <div style={{ fontSize: 11, color: C.muted, marginTop: 8 }}>📅 Fin de saison</div>
-                      <input type="date" value={seasonEnd} min={todayStr()} onChange={e => { if (e.target.value && e.target.value !== seasonEnd) persist({ ...data, seasonEnd: e.target.value }); }} style={{ marginTop: 4, marginBottom: 6 }} />
                       <div style={{ fontSize: 11, color: C.muted, marginTop: 2 }}>Tes modifications sont publiées en ligne pour tout le monde.</div>
                     </div>
                     <button onClick={lockAdmin} style={{ background: C.border, color: C.muted, padding: "8px 12px", fontSize: 12, flexShrink: 0 }}>Verrouiller</button>
                   </div>
+                  <div style={{ marginTop: 12, paddingTop: 12, borderTop: `1px solid ${C.border}` }}>
+                    <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 6 }}>📅 Fin de saison</div>
+                    <input type="date" value={seasonEnd} min={todayStr()} onChange={e => { if (e.target.value && e.target.value !== seasonEnd) persist({ ...data, seasonEnd: e.target.value }); }}
+                      style={{ width: "100%", maxWidth: "100%", boxSizing: "border-box", display: "block", minWidth: 0, margin: 0 }} />
+                    <div style={{ fontSize: 10, color: C.muted, marginTop: 6 }}>Sert au compte à rebours et aux chances de titre de l'onglet Champion.</div>
+                  </div>
+                  </>
                 ) : (
                   <div>
                     <div style={{ fontSize: 13, fontWeight: 700, color: C.muted, marginBottom: 8 }}>🔒 Mode lecture</div>
