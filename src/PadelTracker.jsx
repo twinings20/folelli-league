@@ -2927,55 +2927,33 @@ export default function PadelTracker() {
                         </div>
                       </div>
 
-                      {/* Graphique ELO du groupe : top 5 */}
+                      {/* Chances de finir 1er (top 5) */}
                       {(() => {
-                        const snapshots = eloStats.snapshots || [];
-                        if (snapshots.length < 2) return null;
                         const top = [...eloStats].filter(s => s.played >= MIN_MATCHES).sort((a, b) => b.elo - a.elo).slice(0, 5);
-                        if (top.length === 0) return null;
-                        const chartColors = ["#E9F555", "#52D17C", "#7FB7FF", "#ff9f6b", "#c79bff"];
-                        const W = 320, H = 190, PL = 34, PR = 14, PT = 12, PB = 22;
-                        const series = top.map((s, k) => {
-                          const pl = players.find(p => p.id === s.id);
-                          const vals = [startOf(pl), ...snapshots.map(sn => sn[s.id] ?? startOf(pl))];
-                          return { id: s.id, name: pName(s.id), vals, color: chartColors[k], elo: s.elo };
-                        });
-                        const all = series.flatMap(s => s.vals);
-                        const lo = Math.floor((Math.min(...all) - 10) / 10) * 10;
-                        const hi = Math.ceil((Math.max(...all) + 10) / 10) * 10;
-                        const n = snapshots.length + 1;
-                        const X = i => PL + (i / (n - 1)) * (W - PL - PR);
-                        const Y = v => PT + (1 - (v - lo) / (hi - lo)) * (H - PT - PB);
-                        const ticks = [0, 1, 2, 3].map(k => Math.round(lo + (k / 3) * (hi - lo)));
+                        if (top.length < 2) return null;
+                        const w = top.map(s => Math.pow(10, s.elo / 400));
+                        const tot = w.reduce((a, b) => a + b, 0);
+                        let pct = w.map(x => Math.round((x / tot) * 100));
+                        const diff = 100 - pct.reduce((a, b) => a + b, 0);
+                        pct[0] += diff;
+                        const colors = ["#E9F555", "#52D17C", "#7FB7FF", "#ff9f6b", "#c79bff"];
                         return (
                           <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 10, padding: 14 }}>
-                            <div style={{ fontSize: 11, color: C.muted, fontWeight: 600, letterSpacing: 1 }}>📈 ÉVOLUTION DES 5 PREMIERS</div>
-                            <div style={{ fontSize: 10, color: C.muted, margin: "2px 0 8px" }}>ELO après chaque match de la ligue</div>
-                            <svg viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", height: "auto", display: "block" }}>
-                              {ticks.map(t => (
-                                <g key={t}>
-                                  <line x1={PL} x2={W - PR} y1={Y(t)} y2={Y(t)} stroke={C.border} strokeWidth="0.7" />
-                                  <text x={PL - 5} y={Y(t) + 3} textAnchor="end" fontSize="9" fill={C.muted}>{t}</text>
-                                </g>
-                              ))}
-                              <text x={PL} y={H - 6} fontSize="9" fill={C.muted}>départ</text>
-                              <text x={W - PR} y={H - 6} fontSize="9" fill={C.muted} textAnchor="end">match {snapshots.length}</text>
-                              {series.map(s => (
-                                <g key={s.id}>
-                                  <polyline points={s.vals.map((v, i) => `${X(i)},${Y(v)}`).join(" ")} fill="none" stroke={s.color} strokeWidth="2" strokeLinejoin="round" />
-                                  <circle cx={X(n - 1)} cy={Y(s.vals[n - 1])} r="3.5" fill={s.color} />
-                                </g>
-                              ))}
-                            </svg>
-                            <div style={{ display: "flex", flexDirection: "column", gap: 5, marginTop: 10 }}>
-                              {series.map((s, k) => (
-                                <div key={s.id} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12 }}>
-                                  <span style={{ width: 10, height: 10, borderRadius: 2, background: s.color, flexShrink: 0 }} />
-                                  <span style={{ flex: 1, color: C.text, fontWeight: 600 }}>{k + 1}. {s.name}</span>
-                                  <span style={{ fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, color: s.color }}>{s.elo}</span>
+                            <div style={{ fontSize: 11, color: C.muted, fontWeight: 600, letterSpacing: 1 }}>🎯 CHANCES DE FINIR 1ER</div>
+                            <div style={{ fontSize: 10, color: C.muted, margin: "2px 0 10px" }}>Les 5 premiers, estimées d'après l'ELO actuel · min. {MIN_MATCHES} matchs</div>
+                            {top.map((s, k) => (
+                              <div key={s.id} style={{ marginBottom: 10 }}>
+                                <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginBottom: 4 }}>
+                                  <span style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 700, color: C.text }}>{k + 1}. {pName(s.id)}</span>
+                                  <span style={{ fontSize: 11, color: C.muted }}>{s.elo} pts</span>
+                                  <span style={{ fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, fontSize: 18, color: colors[k], width: 46, textAlign: "right" }}>{pct[k]}%</span>
                                 </div>
-                              ))}
-                            </div>
+                                <div style={{ height: 6, borderRadius: 3, background: C.surface, overflow: "hidden" }}>
+                                  <div style={{ width: `${pct[k]}%`, height: "100%", background: colors[k], borderRadius: 3 }} />
+                                </div>
+                              </div>
+                            ))}
+                            <div style={{ fontSize: 10, color: C.muted, marginTop: 2 }}>Plus l'écart d'ELO est grand, plus la probabilité est concentrée sur le leader. Elle bouge après chaque match.</div>
                           </div>
                         );
                       })()}
