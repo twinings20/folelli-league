@@ -845,6 +845,14 @@ function PlayerModal({ player, qualifiedOnly, monthTitles, info, extras, matches
   const winRate = player.played > 0 ? Math.round((player.wins / player.played) * 100) : 0;
   const gamePct = (player.gamesW + player.gamesL) > 0 ? Math.round(player.gamesW / (player.gamesW + player.gamesL) * 100) : null;
   const wrColor = v => v >= 60 ? C.green : v >= 40 ? C.accent : C.red;
+  const formRes = [...(matches || [])].map((m, i) => ({ m, i }))
+    .filter(({ m }) => [m.a1, m.a2, m.b1, m.b2].includes(player.id))
+    .sort((a, b) => new Date(a.m.date) - new Date(b.m.date) || a.i - b.i).slice(-5)
+    .map(({ m }) => {
+      const aS = m.sets.filter(s => s.a > s.b).length, bS = m.sets.filter(s => s.b > s.a).length;
+      const inA = [m.a1, m.a2].includes(player.id);
+      return inA ? aS > bS : bS > aS;
+    });
   const titles = monthTitles || [];
   const rankLabel = r => r === 1 ? "1er" : `${r}ème`;
 
@@ -883,16 +891,30 @@ function PlayerModal({ player, qualifiedOnly, monthTitles, info, extras, matches
             <div style={{ fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, fontSize: 26, color: wrColor(winRate), lineHeight: 1.2 }}>{winRate}%</div>
             <div style={{ fontSize: 9, color: C.muted, marginTop: 2, letterSpacing: 0.5 }}>WIN RATE ({player.wins}V-{player.losses}D)</div>
           </div>
-          <div style={{ background: C.surface, borderRadius: 16, padding: "12px 8px", textAlign: "center" }}>
-            <div style={{ fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, fontSize: 26, color: gamePct !== null ? wrColor(gamePct) : C.muted, lineHeight: 1.2 }}>{gamePct !== null ? gamePct + "%" : "—"}</div>
-            <div style={{ fontSize: 9, color: C.muted, marginTop: 2, letterSpacing: 0.5 }}>JEUX GAGNÉS</div>
+          <div style={{ background: C.surface, borderRadius: 16, padding: "12px 4px", textAlign: "center" }}>
+            {formRes.length >= 2 ? (
+              <>
+                <div style={{ display: "flex", gap: 3, justifyContent: "center", alignItems: "center", minHeight: 26 }}>
+                  {formRes.map((w, i) => {
+                    const last = i === formRes.length - 1;
+                    return (
+                      <span key={i} style={{ width: last ? 20 : 16, height: last ? 20 : 16, borderRadius: "50%", background: w ? C.green : C.red, color: "#000", fontSize: last ? 10 : 8, fontWeight: 800, display: "inline-flex", alignItems: "center", justifyContent: "center", boxShadow: last ? `0 0 0 2px ${C.card}, 0 0 0 3px ${C.text}` : "none" }}>{w ? "V" : "D"}</span>
+                    );
+                  })}
+                </div>
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 7, color: C.muted, padding: "3px 4px 0", letterSpacing: 0.3 }}><span>ancien</span><span>récent</span></div>
+              </>
+            ) : (
+              <div style={{ fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, fontSize: 24, color: C.muted, lineHeight: 1.2 }}>—</div>
+            )}
+            <div style={{ fontSize: 9, color: C.muted, marginTop: 3, letterSpacing: 0.5 }}>{formRes.length >= 2 ? `FORME (${formRes.length} DERNIERS)` : "FORME · 2 MATCHS MIN."}</div>
           </div>
         </div>
 
         {/* ── Stats tennis ── */}
         {extras && (
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", gap: 8, marginBottom: 14 }}>
-            {[["🔥", "3es sets", extras.third[player.id]], ["7️⃣", "Sets au 7e jeu", extras.seven[player.id]], ["🥯", "6-0 donnés", extras.bagF[player.id]], ["😵", "6-0 reçus", extras.bagA[player.id]]].map(([ic, lb, v]) => (
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 6, marginBottom: 14 }}>
+            {[["🔥", "3es sets", extras.third[player.id]], ["7️⃣", "Sets au 7e jeu", extras.seven[player.id]], ["🥯", "6-0 donnés", extras.bagF[player.id]], ["😵", "6-0 reçus", extras.bagA[player.id]], ["🎾", "Jeux gagnés", gamePct !== null ? gamePct + "%" : "—"]].map(([ic, lb, v]) => (
               <div key={lb} style={{ background: C.surface, borderRadius: 16, padding: "9px 4px", textAlign: "center" }}>
                 <div style={{ fontSize: 14 }}>{ic}</div>
                 <div style={{ fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, fontSize: 20, color: C.accent, lineHeight: 1.1 }}>{v || 0}</div>
@@ -1703,7 +1725,7 @@ export default function PadelTracker() {
                               </span>
                             )}
                             {p.played < MIN_MATCHES && (
-                              <span style={{ fontSize: 10, color: C.muted }}>{p.played}/{MIN_MATCHES} matchs · pas encore éligible</span>
+                              <span style={{ fontSize: 10, color: C.muted }}>{p.played}/{MIN_MATCHES} matchs</span>
                             )}
                             {p.streak >= 2 && <StreakBadge streak={p.streak} streakType={p.streakType} />}
                           </div>
@@ -1972,22 +1994,40 @@ export default function PadelTracker() {
             const sA = eloStats.find(p => p.id === h2hA);
             const sB = eloStats.find(p => p.id === h2hB);
 
-            // ── Indice Folelli : 50% ELO · 25% duels · 15% jeux · 10% win rate (plafonné 10–90) ──
-            let indice = null;
+            const shortN = id => { const w = pName(id).split(" "); const up = w.filter(x => x === x.toUpperCase() && /[A-ZÀ-Ý]/.test(x)); return up.length ? up.join(" ") : w[0]; };
+            // ── Cotes : ELO + duels (±40) + forme sur 5 matchs (±10) · marge 5 % ──
+            let odds = null;
             if (sA && sB && h2hA !== h2hB) {
-              const pElo = 1 / (1 + Math.pow(10, (sB.elo - sA.elo) / 400));
-              const wrA = sA.played > 0 ? sA.wins / sA.played : 0.5;
-              const wrB = sB.played > 0 ? sB.wins / sB.played : 0.5;
-              const pWr = (wrA + wrB) > 0 ? wrA / (wrA + wrB) : 0.5;
-              let p;
-              if (total === 0) {
-                p = 0.70 * pElo + 0.30 * pWr;
-              } else {
-                const pH = (wA + 1) / (total + 2); // lissage
-                const pG = (gA + gB) > 0 ? gA / (gA + gB) : 0.5;
-                p = 0.50 * pElo + 0.25 * pH + 0.15 * pG + 0.10 * pWr;
-              }
-              indice = Math.min(90, Math.max(10, Math.round(p * 100)));
+              const formAdj = pid => {
+                const res = sortedAsc.filter(m => tm(m.a1, m.a2, m.b1, m.b2).includes(pid)).slice(-5).map(m => {
+                  const aS = m.sets.filter(s => s.a > s.b).length;
+                  const bS = m.sets.filter(s => s.b > s.a).length;
+                  const inA = tm(m.a1, m.a2).includes(pid);
+                  return (inA && aS > bS) || (!inA && bS > aS);
+                });
+                const n = res.length;
+                if (n < 2) return { adj: 0, n, res };
+                const w = res.filter(Boolean).length;
+                return { adj: 10 * (2 * w / n - 1) * (n / 5), n, res };
+              };
+              const fA = formAdj(h2hA), fB = formAdj(h2hB);
+              const h2hAdj = 40 * (wA - wB) / (total + 2);
+              const effA = sA.elo + h2hAdj / 2 + fA.adj;
+              const effB = sB.elo - h2hAdj / 2 + fB.adj;
+              const pA = Math.min(0.97, Math.max(0.03, 1 / (1 + Math.pow(10, (effB - effA) / 400))));
+              let lo = 0.01, hi = 0.99;
+              for (let k = 0; k < 40; k++) { const mid = (lo + hi) / 2; if (mid * mid * (3 - 2 * mid) < pA) lo = mid; else hi = mid; }
+              const ps = (lo + hi) / 2, qs = 1 - ps;
+              const MARGIN = 1.05;
+              const od = p => Math.max(1.01, 1 / (p * MARGIN));
+              odds = {
+                pA, oA: od(pA), oB: od(1 - pA),
+                s: [
+                  { k: "A20", p: ps * ps }, { k: "A21", p: 2 * ps * ps * qs },
+                  { k: "B21", p: 2 * qs * qs * ps }, { k: "B20", p: qs * qs },
+                ].map(x => ({ ...x, o: od(x.p) })),
+                h2hAdj: Math.round(h2hAdj), fA: Math.round(fA.adj), fB: Math.round(fB.adj), nA: fA.n, nB: fB.n,
+              };
             }
 
             // ── Verdict ──
@@ -2063,6 +2103,40 @@ export default function PadelTracker() {
 
                 {h2hA && h2hB && h2hA !== h2hB && sA && sB && (
                   <>
+                    {/* ── Cotes ── */}
+                    {odds !== null && (
+                      <div style={{ background: C.card, border: `1px solid ${C.accent}33`, borderRadius: 20, padding: 14 }}>
+                        <div style={{ fontSize: 10, color: C.accent, fontWeight: 700, letterSpacing: 1.5, marginBottom: 10 }}>🎲 COTES — PROCHAIN DUEL</div>
+                        <div style={{ display: "flex", gap: 10 }}>
+                          {[[h2hA, odds.oA, odds.pA], [h2hB, odds.oB, 1 - odds.pA]].map(([id, o, p], k) => (
+                            <div key={k} style={{ flex: 1, textAlign: "center", background: o <= (k === 0 ? odds.oB : odds.oA) ? `${C.accent}14` : C.surface, border: `1px solid ${o <= (k === 0 ? odds.oB : odds.oA) ? C.accent + "66" : C.border}`, borderRadius: 16, padding: "12px 6px" }}>
+                              <div style={{ fontSize: 11, color: C.textSub, fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{shortN(id)}</div>
+                              <div style={{ fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, fontSize: 30, color: C.accent, lineHeight: 1.1 }}>{o.toFixed(2)}</div>
+                              <div style={{ fontSize: 10, color: C.muted }}>{Math.round(p * 100)}% de chances</div>
+                            </div>
+                          ))}
+                        </div>
+                        <div style={{ fontSize: 10, color: C.muted, fontWeight: 700, letterSpacing: 1, margin: "12px 0 6px" }}>COTES SUR LE SCORE</div>
+                        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+                          {odds.s.map(x => (
+                            <div key={x.k} style={{ display: "flex", alignItems: "center", gap: 8, background: C.surface, border: `1px solid ${C.border}`, borderRadius: 12, padding: "8px 10px" }}>
+                              <div style={{ flex: 1, minWidth: 0 }}>
+                                <div style={{ fontSize: 11, fontWeight: 700, color: C.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{shortN(x.k[0] === "A" ? h2hA : h2hB)} {x.k.slice(1) === "20" ? "2-0" : "2-1"}</div>
+                                <div style={{ fontSize: 9, color: C.muted }}>{Math.round(x.p * 100)}%</div>
+                              </div>
+                              <span style={{ fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, fontSize: 18, color: C.accent }}>{x.o.toFixed(2)}</span>
+                            </div>
+                          ))}
+                        </div>
+                        <div style={{ fontSize: 10, color: C.muted, marginTop: 10, textAlign: "center", lineHeight: 1.5 }}>
+                          Base : ELO {sA.elo} vs {sB.elo}
+                          {total > 0 ? ` · duels ${odds.h2hAdj >= 0 ? "+" : ""}${odds.h2hAdj} pts` : ""}
+                          {odds.nA >= 2 || odds.nB >= 2 ? ` · forme ${odds.fA >= 0 ? "+" : ""}${odds.fA} / ${odds.fB >= 0 ? "+" : ""}${odds.fB} pts` : ""}
+                          <br />Marge 5 % · cotes pour le plaisir, pas de vrais paris
+                        </div>
+                      </div>
+                    )}
+
                     {/* ── Affiche du duel ── */}
                     <div style={{ background: `linear-gradient(160deg, ${C.accent}0C, ${C.card})`, border: `1px solid ${C.border}`, borderRadius: 20, padding: "18px 14px", textAlign: "center" }}>
                       <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 8 }}>
@@ -2095,24 +2169,6 @@ export default function PadelTracker() {
                         <div style={{ marginTop: 14, fontSize: 12, color: C.muted }}>Jamais affrontés — le premier duel reste à écrire.</div>
                       )}
                     </div>
-
-                    {/* ── Indice Folelli ── */}
-                    {indice !== null && (
-                      <div style={{ background: C.card, border: `1px solid ${C.accent}33`, borderRadius: 16, padding: 12 }}>
-                        <div style={{ fontSize: 10, color: C.accent, fontWeight: 700, letterSpacing: 1.5, marginBottom: 8 }}>⚡ INDICE FOLELLI — PROCHAIN DUEL</div>
-                        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                          <span style={{ fontSize: 12, fontWeight: 700, width: 44 }}>{indice}%</span>
-                          <div style={{ flex: 1, height: 8, borderRadius: 4, overflow: "hidden", display: "flex" }}>
-                            <div style={{ width: indice + "%", background: indice >= 50 ? C.green : C.textSub }} />
-                            <div style={{ width: (100 - indice) + "%", background: indice < 50 ? C.green : C.textSub, opacity: 0.6 }} />
-                          </div>
-                          <span style={{ fontSize: 12, fontWeight: 700, width: 44, textAlign: "right" }}>{100 - indice}%</span>
-                        </div>
-                        <div style={{ fontSize: 10, color: C.muted, marginTop: 6, textAlign: "center" }}>
-                          {indice === 50 ? "Impossible de les départager" : `${pName(indice > 50 ? h2hA : h2hB).split(" ")[0]} favori`} · calcul : ELO + duels + jeux + forme (plafonné à 90 %){total === 0 ? " (jamais affrontés : ELO + forme uniquement)" : ""}
-                        </div>
-                      </div>
-                    )}
 
                     {/* ── Stats de la rivalité ── */}
                     {total > 0 && (
