@@ -62,6 +62,28 @@ async function loadFromCloud() {
   }
 }
 
+async function loadPending() {
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/pending_matches?select=id,created_at,payload&order=created_at.asc`, {
+      headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` }
+    });
+    if (!res.ok) return [];
+    const rows = await res.json();
+    return Array.isArray(rows) ? rows : [];
+  } catch { return []; }
+}
+async function rpcCall(name, body) {
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${name}`, {
+      method: "POST",
+      headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    });
+    if (!res.ok) return false;
+    return (await res.json()) === true;
+  } catch { return false; }
+}
+
 async function saveToCloud(adminCode, data) {
   try {
     const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${SAVE_RPC}`, {
@@ -1184,6 +1206,9 @@ export default function PadelTracker() {
   const [h2hB, setH2hB] = useState("");
 
   const DEFAULT_DATA = { players: [], matches: [] };
+  const [pending, setPending] = useState([]);
+  const reloadPending = () => loadPending().then(setPending);
+  useEffect(() => { reloadPending(); }, []);
 
   useEffect(() => {
     loadFromCloud().then(({ data: cloud, error }) => {
@@ -1240,6 +1265,7 @@ export default function PadelTracker() {
     setRefreshing(true);
     loadFromCloud().then(({ data: cloud, error }) => {
       setRefreshing(false);
+      reloadPending();
       if (cloud) {
         setData(cloud); setCloudError(false); setCloudEmpty(false);
         setFlash("✓ Données à jour."); setTimeout(() => setFlash(null), 1800);
@@ -1336,10 +1362,41 @@ export default function PadelTracker() {
       setFlash("Remplis tous les scores."); setTimeout(() => setFlash(null), 3000); return;
     }
     const match = { id: uid(), ...(sport === "tennis" ? { sport: "tennis" } : {}), date: dateForNewMatch(matchForm.date), a1, a2: solo ? "" : a2, b1, b2: solo ? "" : b2, sets: parsedSets, superTieBreak: matchForm.superTieBreak, note };
+    if (!isAdmin) {
+      if (cloudError || cloudEmpty) { setFlash("⚠️ Connexion impossible, réessaie."); setTimeout(() => setFlash(null), 3000); return; }
+      rpcCall("submit_pending_match", { new_match: match }).then(ok => {
+        if (ok) {
+          setMatchForm({ mode: "double", a1: "", a2: "", b1: "", b2: "", sets: [{ a: "", b: "" }, { a: "", b: "" }], superTieBreak: false, note: "", date: todayStr() });
+          setFlash("✓ Score envoyé ! Il sera compté après validation par l'admin."); setTimeout(() => setFlash(null), 3500);
+          reloadPending(); setTab("history");
+        } else {
+          setFlash("⚠️ Envoi impossible (trop de scores en attente ou réseau)."); setTimeout(() => setFlash(null), 3500);
+        }
+      });
+      return;
+    }
     if (!persist({ ...data, matches: [match, ...allMatches] })) return;
     setMatchForm({ mode: "double", a1: "", a2: "", b1: "", b2: "", sets: [{ a: "", b: "" }, { a: "", b: "" }], superTieBreak: false, note: "", date: todayStr() });
     setFlash("✓ Match enregistré ! Gains d'ELO dans l'historique."); setTimeout(() => setFlash(null), 2500);
     setTab("history");
+  }
+
+  function validatePending(row) {
+    const m = row.payload;
+    if (allMatches.some(x => x.id === m.id)) { rpcCall("resolve_pending_match", { admin_code: adminCode, pending_id: row.id }).then(reloadPending); return; }
+    const ok = persist({ ...data, matches: [m, ...allMatches] });
+    if (!ok) return;
+    rpcCall("resolve_pending_match", { admin_code: adminCode, pending_id: row.id }).then(done => {
+      reloadPending();
+      setFlash(done ? "✓ Score validé." : "Score ajouté, mais impossible de le retirer de la liste d'attente."); setTimeout(() => setFlash(null), 2500);
+    });
+  }
+  function refusePending(row) {
+    if (!window.confirm("Refuser ce score ?")) return;
+    rpcCall("resolve_pending_match", { admin_code: adminCode, pending_id: row.id }).then(ok => {
+      reloadPending();
+      setFlash(ok ? "Score refusé." : "⚠️ Échec (code admin ?)."); setTimeout(() => setFlash(null), 2500);
+    });
   }
 
   function deleteMatch(id) {
@@ -3147,7 +3204,7 @@ export default function PadelTracker() {
 
               <button onClick={submitMatch}
                 style={{ background: C.accent, color: "#080E0A", padding: "14px", fontSize: 15, fontWeight: 700, letterSpacing: 1, borderRadius: 16 }}>
-                ENREGISTRER LE MATCH
+                {isAdmin ? "ENREGISTRER LE MATCH" : "ENVOYER LE SCORE"}
               </button>
             </div>
           )}
@@ -3180,6 +3237,32 @@ export default function PadelTracker() {
               <h2 style={{ fontFamily: "'Bebas Neue'", fontSize: 20, letterSpacing: 2, color: C.accent, marginBottom: 4 }}>
                 HISTORIQUE · {shown.length}{histFilter ? ` / ${matches.length}` : ""} matchs
               </h2>
+              {pending.length > 0 && (
+                <div style={{ background: `${C.accent}0D`, border: `1px solid ${C.accent}55`, borderRadius: 20, padding: 12 }}>
+                  <div style={{ fontSize: 10, color: C.accent, fontWeight: 700, letterSpacing: 1.5, marginBottom: 8 }}>⏳ EN ATTENTE DE VALIDATION · {pending.length}</div>
+                  {pending.map(row => {
+                    const m = row.payload || {};
+                    const nm = id => players.find(p => p.id === id)?.name || "?";
+                    const A = [m.a1, m.a2].filter(Boolean).map(nm).join(" & "), B = [m.b1, m.b2].filter(Boolean).map(nm).join(" & ");
+                    const sc = (m.sets || []).map(s => `${s.a}-${s.b}`).join("  ");
+                    return (
+                      <div key={row.id} style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 14, padding: "10px 12px", marginBottom: 8 }}>
+                        <div style={{ fontSize: 13, fontWeight: 700 }}>{A} <span style={{ color: C.muted, fontWeight: 400 }}>vs</span> {B}</div>
+                        <div style={{ fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, fontSize: 18, color: C.accent }}>{sc}</div>
+                        <div style={{ fontSize: 10, color: C.muted }}>Saisi le {new Date(row.created_at).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}{m.note ? ` · ${m.note}` : ""}</div>
+                        {isAdmin ? (
+                          <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+                            <button onClick={() => validatePending(row)} style={{ flex: 1, padding: "9px 0", borderRadius: 14, background: C.green, color: "#000", fontWeight: 800, fontSize: 12 }}>✅ Valider</button>
+                            <button onClick={() => refusePending(row)} style={{ flex: 1, padding: "9px 0", borderRadius: 14, background: "transparent", border: `1px solid ${C.red}`, color: C.red, fontWeight: 800, fontSize: 12 }}>❌ Refuser</button>
+                          </div>
+                        ) : (
+                          <div style={{ fontSize: 10, color: C.muted, marginTop: 4 }}>Pas encore compté dans le classement.</div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
               <select value={histFilter} onChange={e => setHistFilter(e.target.value)}>
                 <option value="">Tous les joueurs</option>
                 {[...players].sort((a, b) => a.name.localeCompare(b.name)).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
@@ -3352,7 +3435,7 @@ export default function PadelTracker() {
                 ) : (
                   <div>
                     <div style={{ fontSize: 13, fontWeight: 700, color: C.muted, marginBottom: 8 }}>🔒 Mode lecture</div>
-                    <div style={{ fontSize: 11, color: C.muted, marginBottom: 10 }}>Le site est consultable par tous. Pour ajouter des matchs ou des joueurs, entre le code admin.</div>
+                    <div style={{ fontSize: 11, color: C.muted, marginBottom: 10 }}>Tout le monde peut envoyer un score (onglet Match) : il sera compté après validation par l'admin. Le code admin sert à valider les scores et gérer les joueurs.</div>
                     <div style={{ display: "flex", gap: 8 }}>
                       <input type="password" placeholder="Code admin" value={adminInput} onChange={e => setAdminInput(e.target.value)} onKeyDown={e => e.key === "Enter" && unlockAdmin()} />
                       <button onClick={unlockAdmin} style={{ background: C.accent, color: "#080E0A", padding: "8px 16px", whiteSpace: "nowrap" }}>Déverrouiller</button>
