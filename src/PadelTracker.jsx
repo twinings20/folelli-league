@@ -478,6 +478,66 @@ const MOIS_COURTS = ["", "janv.", "févr.", "mars", "avr.", "mai", "juin", "juil
 const periodEnd = key => { const [y, mo] = key.split("-").map(Number); return new Date(y, mo, 21); }; // 21 du mois suivant
 const periodRangeLabel = key => { const [y, mo] = key.split("-").map(Number); const nx = mo === 12 ? 1 : mo + 1; return `${MOIS_COURTS[mo]} → ${MOIS_COURTS[nx]} ${mo === 12 ? y + 1 : y}`; };
 
+
+// ─── Fin de saison (réglable par l'admin) + simulation du titre ───
+const DEFAULT_SEASON_END = "2027-12-16";
+const SEASON_START = new Date(2026, 11, 21);
+const recentForm = (matches, pid) => [...matches].map((m, i) => ({ m, i }))
+  .filter(({ m }) => [m.a1, m.a2, m.b1, m.b2].includes(pid))
+  .sort((a, b) => new Date(a.m.date) - new Date(b.m.date) || a.i - b.i).slice(-5)
+  .map(({ m }) => {
+    const aS = m.sets.filter(s => s.a > s.b).length, bS = m.sets.filter(s => s.b > s.a).length;
+    return [m.a1, m.a2].includes(pid) ? aS > bS : bS > aS;
+  });
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+// Simulation de Monte-Carlo de la fin de saison : renvoie { id: probabilité de finir n°1 }
+function simulateTitle(stats, now, endDate, N = 1500) {
+  const n = stats.length;
+  if (n < 2) return null;
+  const R = Math.max(0, (endDate - now) / 86400000);
+  const probs = {};
+  if (R <= 0) { const top = [...stats].sort((a, b) => b.elo - a.elo)[0]; stats.forEach(s => { probs[s.id] = s.id === top.id ? 1 : 0; }); return probs; }
+  const t = Math.max(7, (now - SEASON_START) / 86400000);
+  const g = stats.reduce((s, x) => s + x.played, 0) / (n * t);
+  const lam0 = Math.max(g, 0.04);           // au moins ~1 match par mois et par joueur
+  const a = 30;
+  const lam = stats.map(s => (s.played + a * lam0) / (t + a));   // matchs par jour
+  const M = lam.reduce((s, x) => s + x, 0) * R / 2;              // matchs attendus d'ici la fin
+  const sd = stats.map(s => 60 / Math.sqrt(1 + s.played));       // incertitude sur le niveau
+  const rng = mulberry32(Math.floor(now / 86400000) * 31 + stats.reduce((s, x) => s + x.played, 0));
+  const gauss = () => { let u = 0, v = 0; while (u === 0) u = rng(); v = rng(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+  const totalLam = lam.reduce((s, x) => s + x, 0);
+  const wins = new Array(n).fill(0);
+  for (let sim = 0; sim < N; sim++) {
+    const elo = stats.map(s => s.elo);                              // ELO affiché (celui qui fait le classement)
+    const theta = stats.map((s, i) => s.elo + gauss() * sd[i]);     // niveau réel, inconnu : sert à décider qui gagne
+    const K = Math.max(0, Math.round(M + gauss() * Math.sqrt(M)));
+    for (let k = 0; k < K; k++) {
+      let r = rng() * totalLam, i = 0;
+      while (i < n - 1 && (r -= lam[i]) > 0) i++;
+      let tot = 0; const w = new Array(n);
+      for (let j = 0; j < n; j++) { w[j] = j === i ? 0 : lam[j] * Math.exp(-Math.abs(elo[i] - elo[j]) / 300); tot += w[j]; }
+      let r2 = rng() * tot, j = 0;
+      while (j < n - 1 && (r2 -= w[j]) > 0) j++;
+      if (j === i) j = (i + 1) % n;
+      const pTrue = 1 / (1 + Math.pow(10, (theta[j] - theta[i]) / 400));
+      const iWins = rng() < pTrue;
+      const pTW = iWins ? pTrue : 1 - pTrue;
+      const psw = 0.5 + (pTW - 0.5) * 0.69;
+      const two0 = rng() < Math.min(1, psw * psw / pTW);
+      const mult = two0 ? 1 : 0.85;
+      const win = iWins ? i : j, lose = iWins ? j : i;
+      const pE = 1 / (1 + Math.pow(10, (elo[iWins ? j : i] - elo[iWins ? i : j]) / 400)); // attente ELO du vainqueur
+      elo[win] += 32 * (1 - pE);
+      elo[lose] -= 32 * mult * (1 - pE);
+    }
+    let best = 0; for (let q = 1; q < n; q++) if (elo[q] > elo[best]) best = q;
+    wins[best]++;
+  }
+  stats.forEach((s, i) => { probs[s.id] = wins[i] / N; });
+  return probs;
+}
+
 // ─── Extras tennis pour l'Accueil ───
 function tennisExtras(players, matches) {
   const sorted = [...matches].map((m, i) => ({ ...m, _i: i })).sort((a, b) => new Date(a.date) - new Date(b.date) || a._i - b._i);
@@ -1206,6 +1266,8 @@ export default function PadelTracker() {
   const [h2hB, setH2hB] = useState("");
 
   const DEFAULT_DATA = { players: [], matches: [] };
+  const seasonEnd = data.seasonEnd || DEFAULT_SEASON_END;
+  const seasonEndDate = new Date(`${seasonEnd}T23:59:59`);
   const [pending, setPending] = useState([]);
   const reloadPending = () => loadPending().then(setPending);
   useEffect(() => { reloadPending(); }, []);
@@ -2730,7 +2792,7 @@ export default function PadelTracker() {
                   const monthLabel = m => `21 ${periodRangeLabel(m).replace(" → ", " → 21 ")}`;
 
                   const daysLeftMonth = Math.max(0, Math.ceil((periodEnd(nowMonth) - now) / 86400000));
-                  const daysLeftYear = Math.max(0, Math.ceil((new Date(Number(nowYear) + 1, 11, 21) - now) / 86400000));
+                  const daysLeftYear = Math.max(0, Math.ceil((seasonEndDate - now) / 86400000));
 
                   // Config selon la période choisie
                   const cfg = {
@@ -2830,8 +2892,19 @@ export default function PadelTracker() {
                           <>
                             <div style={{ fontFamily: "'Bebas Neue'", fontSize: 18, letterSpacing: 2, color: C.accent, marginTop: 6 }}>🏆 TROPHÉES {seasonLabel(year)}</div>
                             <div style={{ fontSize: 10, color: C.muted, marginBottom: 4 }}>Remis à zéro chaque saison · appuie pour le top 5</div>
-                            <Trophy icon="👑" title="JOUEUR DE LA SAISON" sub={`Score cumulé des périodes · min. ${MIN_MATCHES} matchs · ${cfg.daysLeft}j restants`} color={C.accent}
-                              top3={(currentRace || []).map(r => ({ name: pn(r.id), played: (eloStats.find(s => s.id === r.id) || {}).played || 0, val: r.score }))} valueFmt={v => String(v)} empty="Pas encore de scores cette saison." />
+                            <Trophy icon="🏅" title="LE RÉGULIER DE LA SAISON" sub="Le plus souvent en tête du classement du joueur du mois" color={C.accent}
+                              top3={(() => {
+                                const cnt = {}, sc = {};
+                                Object.entries(monthly).forEach(([mo, rows]) => {
+                                  if (seasonOfPeriod(mo) !== String(year)) return;
+                                  const sorted = [...rows].sort((a, b) => b.score - a.score);
+                                  sorted.forEach(r => { sc[r.id] = (sc[r.id] || 0) + r.score; });
+                                  if (sorted.length) cnt[sorted[0].id] = (cnt[sorted[0].id] || 0) + 1;
+                                });
+                                return Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a] || (sc[b] || 0) - (sc[a] || 0))
+                                  .map(id => ({ name: pn(id), played: (eloStats.find(s => s.id === id) || {}).played || 0, val: cnt[id] }));
+                              })()}
+                              valueFmt={v => `${v} mois en tête`} empty="Pas encore de joueur du mois." />
                             <Trophy icon="⚔️" title="ATTAQUANT DE LA SAISON" sub="Jeux gagnés par set · min. 5 matchs" color={C.red}
                               top3={attaquant} valueFmt={v => v.toFixed(1)} empty="Aucun joueur à 5 matchs cette saison." />
                             <Trophy icon="🧱" title="DÉFENSEUR DE LA SAISON" sub="Jeux encaissés par set · min. 5 matchs" color={C.blue}
@@ -2925,37 +2998,91 @@ export default function PadelTracker() {
                   const nowYear = seasonOfDate(new Date());
                   const snaps = eloStats.snapshots || [];
                   const order = [...matches].map((mm, i) => ({ mm, i })).sort((a, b) => new Date(a.mm.date) - new Date(b.mm.date) || a.i - b.i);
-                  const cnt = {};
                   const champBySeason = {};
                   order.forEach(({ mm }, idx) => {
-                    tm(mm.a1, mm.a2, mm.b1, mm.b2).forEach(id => { cnt[id] = (cnt[id] || 0) + 1; });
                     const s = seasonOfDate(mm.date);
                     const snap = snaps[idx];
                     if (!snap) return;
                     const t = players.map(p => ({ id: p.id, name: p.name, elo: snap[p.id] ?? startOf(p) })).sort((a, b) => b.elo - a.elo)[0];
                     if (t) champBySeason[s] = t;
                   });
-                  const podium = [...eloStats].sort((a, b) => b.elo - a.elo).slice(0, 3);
+                  const ranked = [...eloStats].sort((a, b) => b.elo - a.elo);
+                  const leader = ranked[0];
                   const past = Object.keys(champBySeason).filter(s => s < nowYear).sort().reverse();
-                  const medals = ["🥇", "🥈", "🥉"];
-                  const mc = ["#CCFF00", "#9eaebd", "#c07a3a"];
+                  const now = new Date();
+                  const daysLeftS = Math.max(0, Math.ceil((seasonEndDate - now) / 86400000));
+                  const probs = simulateTitle(ranked, now, seasonEndDate) || {};
+                  const contenders = ranked.filter((s, i) => i === 0 || leader.elo - s.elo <= 100);
+                  const shown = contenders.slice(0, 8);
+                  const hidden = contenders.length - shown.length;
+                  const shownSum = shown.reduce((s, x) => s + (probs[x.id] || 0), 0);
+                  const others = Math.max(0, 1 - shownSum);
+                  const pctOf = p => p > 0 && p < 0.01 ? "<1%" : `${Math.round(p * 100)}%`;
+                  const colors = ["#CCFF00", "#52D17C", "#7FB7FF", "#ff9f6b", "#c79bff", "#ff8fb1", "#7fe3d6", "#e6c36a"];
+                  const gap2 = ranked[1] ? leader.elo - ranked[1].elo : 0;
+                  const tile = (big, label) => (
+                    <div style={{ flex: 1, background: C.card, border: `1px solid ${C.border}`, borderRadius: 16, padding: "10px 4px", textAlign: "center" }}>
+                      <div style={{ fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, fontSize: 24, color: C.accent, lineHeight: 1.1 }}>{big}</div>
+                      <div style={{ fontSize: 9, color: C.muted, marginTop: 3, lineHeight: 1.3 }}>{label}</div>
+                    </div>
+                  );
                   return (
                     <>
-                      <div style={{ background: `linear-gradient(135deg, ${C.accent}14, ${C.card})`, border: `1px solid ${C.accent}55`, borderRadius: 20, padding: 14 }}>
-                        <div style={{ fontSize: 10, color: C.accent, fontWeight: 700, letterSpacing: 1.5 }}>🏆 CHAMPIONNAT {seasonLabel(nowYear)}</div>
-                        <div style={{ fontSize: 10, color: C.muted, margin: "2px 0 10px" }}>Classement ELO · titre de champion attribué à la fin de la saison</div>
-                        {podium.length === 0 ? (
-                          <div style={{ fontSize: 12, color: C.muted }}>Pas encore de joueurs.</div>
-                        ) : podium.map((p, i) => (
-                          <div key={p.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: i === 0 ? "12px 12px" : "8px 12px", marginBottom: 6, background: `linear-gradient(135deg, ${mc[i]}12, ${C.surface})`, border: `1px solid ${mc[i]}55`, borderRadius: 9 }}>
-                            <span style={{ fontSize: i === 0 ? 26 : 20 }}>{medals[i]}</span>
-                            <div style={{ flex: 1, minWidth: 0 }}>
-                              <div style={{ fontFamily: i === 0 ? "'Bebas Neue'" : "inherit", fontSize: i === 0 ? 20 : 13, letterSpacing: i === 0 ? 1.5 : 0, fontWeight: 700, color: i === 0 ? C.accent : C.text }}>{i === 0 ? pName(p.id).toUpperCase() : pName(p.id)}</div>
-                              {i === 0 && <div style={{ fontSize: 10, color: C.muted }}>Champion provisoire</div>}
-                            </div>
-                            <span style={{ fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, fontSize: i === 0 ? 24 : 18, color: mc[i] }}>{p.elo}</span>
+                      <div style={{ background: `linear-gradient(135deg, ${C.accent}18, ${C.card})`, border: `1px solid ${C.accent}66`, borderRadius: 20, padding: 14 }}>
+                        <div style={{ fontSize: 10, color: C.accent, fontWeight: 700, letterSpacing: 1.5, marginBottom: 8 }}>🏆 CHAMPIONNAT {seasonLabel(nowYear)}</div>
+                        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                          <span style={{ fontSize: 30 }}>👑</span>
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <div style={{ fontFamily: "'Bebas Neue'", fontSize: 21, letterSpacing: 1.5, color: C.accent, lineHeight: 1.05 }}>{leader ? pName(leader.id).toUpperCase() : "—"}</div>
+                            <div style={{ fontSize: 10, color: C.muted, marginTop: 3 }}>Champion provisoire · fin de saison le {seasonEndDate.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}</div>
                           </div>
-                        ))}
+                          <span style={{ fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, fontSize: 26, color: C.accent }}>{leader?.elo}</span>
+                        </div>
+                      </div>
+
+                      <div style={{ display: "flex", gap: 8 }}>
+                        {tile(gap2 > 0 ? `+${gap2}` : "0", "points d'avance sur le 2e")}
+                        {tile(daysLeftS, `jour${daysLeftS > 1 ? "s" : ""} restant${daysLeftS > 1 ? "s" : ""}`)}
+                        {tile(contenders.length - 1, "joueurs à moins de 100 pts du leader")}
+                      </div>
+
+                      <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 20, padding: 14 }}>
+                        <div style={{ fontSize: 10, color: C.accent, fontWeight: 700, letterSpacing: 1.5 }}>🎯 COURSE AU TITRE</div>
+                        <div style={{ fontSize: 10, color: C.muted, margin: "2px 0 12px" }}>Chances de finir 1er · simulation de la fin de saison</div>
+                        {shown.map((s, k) => {
+                          const p = probs[s.id] || 0;
+                          const form = recentForm(matches, s.id);
+                          const rk = players.find(pl => pl.id === s.id)?.tennisRank;
+                          return (
+                            <div key={s.id} style={{ marginBottom: 12 }}>
+                              <div style={{ display: "flex", alignItems: "baseline", gap: 6 }}>
+                                <span style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 700 }}>{k + 1}. {pName(s.id)}{rk && <span style={{ marginLeft: 5, fontSize: 9, fontWeight: 700, color: C.muted, border: `1px solid ${C.border}`, borderRadius: 4, padding: "0 3px" }}>{rk}</span>}</span>
+                                <span style={{ fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, fontSize: 18, color: colors[k % colors.length], minWidth: 40, textAlign: "right" }}>{pctOf(p)}</span>
+                              </div>
+                              <div style={{ height: 5, borderRadius: 3, background: C.surface, margin: "4px 0", overflow: "hidden" }}>
+                                <div style={{ width: `${Math.min(100, Math.round(p * 100))}%`, height: "100%", background: colors[k % colors.length], borderRadius: 3 }} />
+                              </div>
+                              <div style={{ display: "flex", alignItems: "center", fontSize: 10, color: C.muted, gap: 10 }}>
+                                <span><b style={{ color: C.text }}>{s.elo}</b> pts</span>
+                                <span>écart <b style={{ color: k === 0 ? C.text : C.red }}>{k === 0 ? "—" : `−${leader.elo - s.elo}`}</b></span>
+                                <span>{s.played} match{s.played > 1 ? "s" : ""}</span>
+                                {form.length >= 2 && (
+                                  <span style={{ marginLeft: "auto", display: "flex", gap: 2 }}>
+                                    {form.map((w, i) => <span key={i} style={{ width: 10, height: 10, borderRadius: "50%", background: w ? C.green : C.red, display: "inline-block" }} />)}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                        {(hidden > 0 || others >= 0.01) && (
+                          <div style={{ fontSize: 11, color: C.muted, borderTop: `1px solid ${C.border}`, paddingTop: 8 }}>
+                            Autres joueurs{hidden > 0 ? ` (+${hidden} à moins de 100 pts)` : ""} : {pctOf(others)}
+                          </div>
+                        )}
+                        <div style={{ fontSize: 10, color: C.muted, marginTop: 8, lineHeight: 1.5 }}>
+                          Estimation : on joue la fin de saison 1 500 fois en tenant compte de l'ELO, du rythme de jeu de chacun et de l'incertitude sur les joueurs qui ont peu joué. Elle bouge après chaque match.
+                        </div>
                       </div>
 
                       <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1.5, color: C.muted, marginTop: 4 }}>CHAMPIONS DES SAISONS PASSÉES</div>
@@ -3018,57 +3145,6 @@ export default function PadelTracker() {
                         })()}
                       </div>
 
-                      {/* Stats globales du groupe */}
-                      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-                        <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 16, padding: 14, textAlign: "center" }}>
-                          <div style={{ fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, fontSize: 32, color: C.accent, lineHeight: 1 }}>{matches.length}</div>
-                          <div style={{ fontSize: 11, color: C.muted, marginTop: 4 }}>matchs depuis le début</div>
-                        </div>
-                        <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 16, padding: 14, textAlign: "center" }}>
-                          {(() => {
-                            const lastDate = matches.reduce((max, m) => new Date(m.date) > max ? new Date(m.date) : max, new Date(0));
-                            const days = Math.floor((new Date() - lastDate) / (1000 * 60 * 60 * 24));
-                            const color = days <= 7 ? C.green : days <= 21 ? C.accent : C.red;
-                            return (
-                              <>
-                                <div style={{ fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, fontSize: 32, color, lineHeight: 1 }}>{days}</div>
-                                <div style={{ fontSize: 11, color: C.muted, marginTop: 4 }}>jour{days > 1 ? "s" : ""} depuis le dernier match</div>
-                              </>
-                            );
-                          })()}
-                        </div>
-                      </div>
-
-                      {/* Chances de finir 1er (top 5) */}
-                      {(() => {
-                        const top = [...eloStats].sort((a, b) => b.elo - a.elo).slice(0, 5);
-                        if (top.length < 2) return null;
-                        const w = top.map(s => Math.pow(10, s.elo / 400));
-                        const tot = w.reduce((a, b) => a + b, 0);
-                        let pct = w.map(x => Math.round((x / tot) * 100));
-                        const diff = 100 - pct.reduce((a, b) => a + b, 0);
-                        pct[0] += diff;
-                        const colors = ["#CCFF00", "#52D17C", "#7FB7FF", "#ff9f6b", "#c79bff"];
-                        return (
-                          <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 16, padding: 14 }}>
-                            <div style={{ fontSize: 11, color: C.muted, fontWeight: 600, letterSpacing: 1 }}>🎯 CHANCES DE FINIR 1ER</div>
-                            <div style={{ fontSize: 10, color: C.muted, margin: "2px 0 10px" }}>Les 5 premiers du classement, estimées d'après leur ELO actuel</div>
-                            {top.map((s, k) => (
-                              <div key={s.id} style={{ marginBottom: 10 }}>
-                                <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginBottom: 4 }}>
-                                  <span style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 700, color: C.text }}>{k + 1}. {pName(s.id)}</span>
-                                  <span style={{ fontSize: 11, color: C.muted }}>{s.elo} pts</span>
-                                  <span style={{ fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, fontSize: 18, color: colors[k], width: 46, textAlign: "right" }}>{pct[k]}%</span>
-                                </div>
-                                <div style={{ height: 6, borderRadius: 3, background: C.surface, overflow: "hidden" }}>
-                                  <div style={{ width: `${pct[k]}%`, height: "100%", background: colors[k], borderRadius: 3 }} />
-                                </div>
-                              </div>
-                            ))}
-                            <div style={{ fontSize: 10, color: C.muted, marginTop: 2 }}>Plus l'écart d'ELO est grand, plus la probabilité est concentrée sur le leader. Elle bouge après chaque match.</div>
-                          </div>
-                        );
-                      })()}
                     </>
                   );
                 })()}
@@ -3428,6 +3504,8 @@ export default function PadelTracker() {
                   <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
                     <div>
                       <div style={{ fontSize: 13, fontWeight: 700, color: C.green }}>🔓 Mode admin actif</div>
+                      <div style={{ fontSize: 11, color: C.muted, marginTop: 8 }}>📅 Fin de saison</div>
+                      <input type="date" value={seasonEnd} min={todayStr()} onChange={e => { if (e.target.value && e.target.value !== seasonEnd) persist({ ...data, seasonEnd: e.target.value }); }} style={{ marginTop: 4, marginBottom: 6 }} />
                       <div style={{ fontSize: 11, color: C.muted, marginTop: 2 }}>Tes modifications sont publiées en ligne pour tout le monde.</div>
                     </div>
                     <button onClick={lockAdmin} style={{ background: C.border, color: C.muted, padding: "8px 12px", fontSize: 12, flexShrink: 0 }}>Verrouiller</button>
