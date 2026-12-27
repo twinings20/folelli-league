@@ -2598,7 +2598,7 @@ export default function PadelTracker() {
 
                 {/* ── Sous-menu ── */}
                 <div style={{ display: "flex", background: C.surface, border: `1px solid ${C.border}`, borderRadius: 10, padding: 4, gap: 4 }}>
-                  {[["mois", "🏆 Titres"], ["regnes", "👑 N° 1"]].map(([id, label]) => (
+                  {[["mois", "🏆 Titres"], ["regnes", "🥇 Champion"]].map(([id, label]) => (
                     <button key={id} onClick={() => setPalmaresView(id)} style={{
                       flex: 1, padding: "9px 0", borderRadius: 7, fontSize: 12, fontWeight: 700,
                       background: palmaresView === id ? C.accent : "transparent",
@@ -2656,7 +2656,7 @@ export default function PadelTracker() {
                       </div>
 
                       {/* Course en cours */}
-                      {currentRace ? (
+                      {titrePeriod === "annee" ? null : currentRace ? (
                         <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 10, padding: 14 }}>
                           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 4 }}>
                             <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1.5 }}>{cfg.icon} COURSE — {cfg.label(cfg.currentKey).toUpperCase()}</span>
@@ -2686,58 +2686,6 @@ export default function PadelTracker() {
                       ) : (
                         <p style={{ fontSize: 12, color: C.muted }}>Pas encore de scores pour cette période.</p>
                       )}
-
-                      {/* ── Champion de la saison (numéro 1 de l'ELO) ── */}
-                      {titrePeriod === "annee" && (() => {
-                        const snaps = eloStats.snapshots || [];
-                        const order = [...matches].map((mm, i) => ({ mm, i })).sort((a, b) => new Date(a.mm.date) - new Date(b.mm.date) || a.i - b.i);
-                        const cnt = {};
-                        const lastIdx = {};
-                        const champBySeason = {};
-                        order.forEach(({ mm }, idx) => {
-                          tm(mm.a1, mm.a2, mm.b1, mm.b2).forEach(id => { cnt[id] = (cnt[id] || 0) + 1; });
-                          const s = seasonOfDate(mm.date);
-                          lastIdx[s] = idx;
-                          const snap = snaps[idx];
-                          if (!snap) return;
-                          const top = players.filter(p => (cnt[p.id] || 0) >= MIN_MATCHES).map(p => ({ id: p.id, name: p.name, elo: snap[p.id] ?? startOf(p) })).sort((a, b) => b.elo - a.elo)[0];
-                          if (top) champBySeason[s] = top;
-                        });
-                        const cur = champBySeason[nowYear];
-                        const past = Object.keys(champBySeason).filter(s => s < nowYear).sort().reverse();
-                        return (
-                          <>
-                            <div style={{ background: `linear-gradient(135deg, ${C.accent}14, ${C.card})`, border: `1px solid ${C.accent}55`, borderRadius: 12, padding: 14 }}>
-                              <div style={{ fontSize: 10, color: C.accent, fontWeight: 700, letterSpacing: 1.5 }}>🏆 CHAMPION DE LA SAISON {seasonLabel(nowYear)}</div>
-                              {cur ? (
-                                <div style={{ display: "flex", alignItems: "center", gap: 12, marginTop: 8 }}>
-                                  <span style={{ fontSize: 30 }}>👑</span>
-                                  <div style={{ flex: 1, minWidth: 0 }}>
-                                    <div style={{ fontFamily: "'Bebas Neue'", fontSize: 22, letterSpacing: 1.5, color: C.text, lineHeight: 1 }}>{cur.name.toUpperCase()}</div>
-                                    <div style={{ fontSize: 10, color: C.muted, marginTop: 3 }}>Numéro 1 de l'ELO · titre provisoire jusqu'à la fin de la saison</div>
-                                  </div>
-                                  <div style={{ fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, fontSize: 24, color: C.accent }}>{cur.elo}</div>
-                                </div>
-                              ) : (
-                                <div style={{ fontSize: 12, color: C.muted, marginTop: 8 }}>Pas encore de champion : il faut au moins {MIN_MATCHES} matchs pour être classé.</div>
-                              )}
-                            </div>
-                            {past.length > 0 && (
-                              <>
-                                <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1.5, color: C.muted, marginTop: 4 }}>CHAMPIONS DES SAISONS PASSÉES</div>
-                                {past.map(s => (
-                                  <div key={s} style={{ display: "flex", alignItems: "center", gap: 12, background: C.surface, border: `1px solid ${C.border}`, borderRadius: 8, padding: "9px 12px" }}>
-                                    <span style={{ fontSize: 16 }}>👑</span>
-                                    <span style={{ fontSize: 11, color: C.muted, fontWeight: 700, width: 64, flexShrink: 0 }}>{seasonLabel(s)}</span>
-                                    <span style={{ flex: 1, fontSize: 13, fontWeight: 700, color: C.accent }}>{champBySeason[s].name}</span>
-                                    <span style={{ fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, fontSize: 15 }}>{champBySeason[s].elo}</span>
-                                  </div>
-                                ))}
-                              </>
-                            )}
-                          </>
-                        );
-                      })()}
 
                       {/* ── Trophées de l'année (volet Année uniquement) ── */}
                       {titrePeriod === "annee" && (() => {
@@ -2769,6 +2717,8 @@ export default function PadelTracker() {
                           <>
                             <div style={{ fontFamily: "'Bebas Neue'", fontSize: 18, letterSpacing: 2, color: C.accent, marginTop: 6 }}>🏆 TROPHÉES {seasonLabel(year)}</div>
                             <div style={{ fontSize: 10, color: C.muted, marginBottom: 4 }}>Remis à zéro chaque saison · appuie pour le top 5</div>
+                            <Trophy icon="👑" title="JOUEUR DE LA SAISON" sub={`Score cumulé des périodes · min. ${MIN_MATCHES} matchs · ${cfg.daysLeft}j restants`} color={C.accent}
+                              top3={(currentRace || []).map(r => ({ name: pn(r.id), played: (eloStats.find(s => s.id === r.id) || {}).played || 0, val: r.score }))} valueFmt={v => String(v)} empty="Pas encore de scores cette saison." />
                             <Trophy icon="⚔️" title="ATTAQUANT DE LA SAISON" sub="Jeux gagnés par set · min. 5 matchs" color={C.red}
                               top3={attaquant} valueFmt={v => v.toFixed(1)} empty="Aucun joueur à 5 matchs cette saison." />
                             <Trophy icon="🧱" title="DÉFENSEUR DE LA SAISON" sub="Jeux encaissés par set · min. 5 matchs" color={C.blue}
@@ -2858,6 +2808,58 @@ export default function PadelTracker() {
                   );
                 })()}
 
+                {palmaresView === "regnes" && (() => {
+                  const nowYear = seasonOfDate(new Date());
+                  const snaps = eloStats.snapshots || [];
+                  const order = [...matches].map((mm, i) => ({ mm, i })).sort((a, b) => new Date(a.mm.date) - new Date(b.mm.date) || a.i - b.i);
+                  const cnt = {};
+                  const champBySeason = {};
+                  order.forEach(({ mm }, idx) => {
+                    tm(mm.a1, mm.a2, mm.b1, mm.b2).forEach(id => { cnt[id] = (cnt[id] || 0) + 1; });
+                    const s = seasonOfDate(mm.date);
+                    const snap = snaps[idx];
+                    if (!snap) return;
+                    const t = players.filter(p => (cnt[p.id] || 0) >= MIN_MATCHES).map(p => ({ id: p.id, name: p.name, elo: snap[p.id] ?? startOf(p) })).sort((a, b) => b.elo - a.elo)[0];
+                    if (t) champBySeason[s] = t;
+                  });
+                  const podium = [...eloStats].filter(s => s.played >= MIN_MATCHES).sort((a, b) => b.elo - a.elo).slice(0, 3);
+                  const past = Object.keys(champBySeason).filter(s => s < nowYear).sort().reverse();
+                  const medals = ["🥇", "🥈", "🥉"];
+                  const mc = ["#E9F555", "#9eaebd", "#c07a3a"];
+                  return (
+                    <>
+                      <div style={{ background: `linear-gradient(135deg, ${C.accent}14, ${C.card})`, border: `1px solid ${C.accent}55`, borderRadius: 12, padding: 14 }}>
+                        <div style={{ fontSize: 10, color: C.accent, fontWeight: 700, letterSpacing: 1.5 }}>🏆 CHAMPIONNAT {seasonLabel(nowYear)}</div>
+                        <div style={{ fontSize: 10, color: C.muted, margin: "2px 0 10px" }}>Classement ELO · titre de champion attribué à la fin de la saison</div>
+                        {podium.length === 0 ? (
+                          <div style={{ fontSize: 12, color: C.muted }}>Pas encore de classé : il faut au moins {MIN_MATCHES} matchs.</div>
+                        ) : podium.map((p, i) => (
+                          <div key={p.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: i === 0 ? "12px 12px" : "8px 12px", marginBottom: 6, background: `linear-gradient(135deg, ${mc[i]}12, ${C.surface})`, border: `1px solid ${mc[i]}55`, borderRadius: 9 }}>
+                            <span style={{ fontSize: i === 0 ? 26 : 20 }}>{medals[i]}</span>
+                            <div style={{ flex: 1, minWidth: 0 }}>
+                              <div style={{ fontFamily: i === 0 ? "'Bebas Neue'" : "inherit", fontSize: i === 0 ? 20 : 13, letterSpacing: i === 0 ? 1.5 : 0, fontWeight: 700, color: i === 0 ? C.accent : C.text }}>{i === 0 ? pName(p.id).toUpperCase() : pName(p.id)}</div>
+                              {i === 0 && <div style={{ fontSize: 10, color: C.muted }}>Champion provisoire</div>}
+                            </div>
+                            <span style={{ fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, fontSize: i === 0 ? 24 : 18, color: mc[i] }}>{p.elo}</span>
+                          </div>
+                        ))}
+                      </div>
+
+                      <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1.5, color: C.muted, marginTop: 4 }}>CHAMPIONS DES SAISONS PASSÉES</div>
+                      {past.length === 0 ? (
+                        <div style={{ fontSize: 12, color: C.muted, background: C.surface, border: `1px solid ${C.border}`, borderRadius: 8, padding: "10px 12px" }}>Aucune saison terminée pour l'instant. Le premier champion sera couronné à la fin de la saison {seasonLabel(nowYear)}.</div>
+                      ) : past.map(s => (
+                        <div key={s} style={{ display: "flex", alignItems: "center", gap: 12, background: C.surface, border: `1px solid ${C.border}`, borderRadius: 8, padding: "9px 12px" }}>
+                          <span style={{ fontSize: 16 }}>👑</span>
+                          <span style={{ fontSize: 11, color: C.muted, fontWeight: 700, width: 64, flexShrink: 0 }}>{seasonLabel(s)}</span>
+                          <span style={{ flex: 1, fontSize: 13, fontWeight: 700, color: C.accent }}>{champBySeason[s].name}</span>
+                          <span style={{ fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, fontSize: 15 }}>{champBySeason[s].elo}</span>
+                        </div>
+                      ))}
+                    </>
+                  );
+                })()}
+
                 {palmaresView === "regnes" && (<>
 
 
@@ -2880,15 +2882,6 @@ export default function PadelTracker() {
                   return (
                     <>
                       <Section title="👑 HISTORIQUE DU N°1" />
-
-                      {/* N°1 actuel */}
-                      <div style={{ background: `linear-gradient(135deg, ${C.accent}18, ${C.card})`, border: `1px solid ${C.accent}66`, borderRadius: 10, padding: "16px", textAlign: "center" }}>
-                        <div style={{ fontSize: 32, marginBottom: 4 }}>👑</div>
-                        <div style={{ fontFamily: "'Bebas Neue'", fontSize: 24, letterSpacing: 2, color: C.accent }}>{pName(current.id)}</div>
-                        <div style={{ fontSize: 12, color: C.textSub, marginTop: 4 }}>
-                          N° 1 actuel{current.date ? ` · depuis le ${new Date(current.date).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}` : ""}
-                        </div>
-                      </div>
 
                       {/* Historique daté du n°1 */}
                       <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 10, padding: 14 }}>
@@ -2934,50 +2927,53 @@ export default function PadelTracker() {
                         </div>
                       </div>
 
-                      {/* Graphique ELO du groupe */}
+                      {/* Graphique ELO du groupe : top 5 */}
                       {(() => {
                         const snapshots = eloStats.snapshots || [];
                         if (snapshots.length < 2) return null;
-                        const activePlayers = players.filter(p => {
-                          const st = eloStats.find(s => s.id === p.id);
-                          return st && st.played >= MIN_MATCHES;
+                        const top = [...eloStats].filter(s => s.played >= MIN_MATCHES).sort((a, b) => b.elo - a.elo).slice(0, 5);
+                        if (top.length === 0) return null;
+                        const chartColors = ["#E9F555", "#52D17C", "#7FB7FF", "#ff9f6b", "#c79bff"];
+                        const W = 320, H = 190, PL = 34, PR = 14, PT = 12, PB = 22;
+                        const series = top.map((s, k) => {
+                          const pl = players.find(p => p.id === s.id);
+                          const vals = [startOf(pl), ...snapshots.map(sn => sn[s.id] ?? startOf(pl))];
+                          return { id: s.id, name: pName(s.id), vals, color: chartColors[k], elo: s.elo };
                         });
-                        const chartColors = ["#E9F555", "#52D17C", "#C4623A", "#9eaebd", "#c07a3a", "#8B6FC4", "#5BC4B8", "#C45B9B", "#8FC45B", "#C4C45B"];
-                        const W = 300, H = 160, PAD = 14;
-                        // Build series: start at 1000, then each snapshot
-                        const series = activePlayers.map((p, pi) => {
-                          const vals = [startOf(p), ...snapshots.map(s => s[p.id] ?? startOf(p))];
-                          return { id: p.id, name: pName(p.id), vals, color: chartColors[pi % chartColors.length] };
-                        });
-                        const allVals = series.flatMap(s => s.vals);
-                        const minV = Math.min(...allVals), maxV = Math.max(...allVals);
-                        const range = maxV - minV || 1;
+                        const all = series.flatMap(s => s.vals);
+                        const lo = Math.floor((Math.min(...all) - 10) / 10) * 10;
+                        const hi = Math.ceil((Math.max(...all) + 10) / 10) * 10;
                         const n = snapshots.length + 1;
-                        const toXY = (v, i) => {
-                          const x = PAD + (i / (n - 1)) * (W - 2 * PAD);
-                          const y = H - PAD - ((v - minV) / range) * (H - 2 * PAD);
-                          return `${x},${y}`;
-                        };
+                        const X = i => PL + (i / (n - 1)) * (W - PL - PR);
+                        const Y = v => PT + (1 - (v - lo) / (hi - lo)) * (H - PT - PB);
+                        const ticks = [0, 1, 2, 3].map(k => Math.round(lo + (k / 3) * (hi - lo)));
                         return (
                           <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 10, padding: 14 }}>
-                            <div style={{ fontSize: 11, color: C.muted, fontWeight: 600, letterSpacing: 1, marginBottom: 10 }}>📈 ÉVOLUTION ELO DU GROUPE</div>
-                            <div style={{ display: "flex", justifyContent: "center" }}>
-                              <svg width={W} height={H} style={{ maxWidth: "100%" }}>
-                                {/* Ligne 1000 de référence */}
-                                {(() => {
-                                  const y = H - PAD - ((ELO_START - minV) / range) * (H - 2 * PAD);
-                                  return <line x1={PAD} y1={y} x2={W - PAD} y2={y} stroke={C.muted} strokeWidth="0.5" strokeDasharray="4,4" opacity="0.5" />;
-                                })()}
-                                {series.map(s => (
-                                  <polyline key={s.id}
-                                    points={s.vals.map((v, i) => toXY(v, i)).join(" ")}
-                                    fill="none" stroke={s.color} strokeWidth="1.8" strokeLinejoin="round" opacity="0.85" />
-                                ))}
-                              </svg>
-                            </div>
-                            <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 10 }}>
+                            <div style={{ fontSize: 11, color: C.muted, fontWeight: 600, letterSpacing: 1 }}>📈 ÉVOLUTION DES 5 PREMIERS</div>
+                            <div style={{ fontSize: 10, color: C.muted, margin: "2px 0 8px" }}>ELO après chaque match de la ligue</div>
+                            <svg viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", height: "auto", display: "block" }}>
+                              {ticks.map(t => (
+                                <g key={t}>
+                                  <line x1={PL} x2={W - PR} y1={Y(t)} y2={Y(t)} stroke={C.border} strokeWidth="0.7" />
+                                  <text x={PL - 5} y={Y(t) + 3} textAnchor="end" fontSize="9" fill={C.muted}>{t}</text>
+                                </g>
+                              ))}
+                              <text x={PL} y={H - 6} fontSize="9" fill={C.muted}>départ</text>
+                              <text x={W - PR} y={H - 6} fontSize="9" fill={C.muted} textAnchor="end">match {snapshots.length}</text>
                               {series.map(s => (
-                                <span key={s.id} style={{ fontSize: 10, color: s.color, fontWeight: 600 }}>■ {s.name}</span>
+                                <g key={s.id}>
+                                  <polyline points={s.vals.map((v, i) => `${X(i)},${Y(v)}`).join(" ")} fill="none" stroke={s.color} strokeWidth="2" strokeLinejoin="round" />
+                                  <circle cx={X(n - 1)} cy={Y(s.vals[n - 1])} r="3.5" fill={s.color} />
+                                </g>
+                              ))}
+                            </svg>
+                            <div style={{ display: "flex", flexDirection: "column", gap: 5, marginTop: 10 }}>
+                              {series.map((s, k) => (
+                                <div key={s.id} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12 }}>
+                                  <span style={{ width: 10, height: 10, borderRadius: 2, background: s.color, flexShrink: 0 }} />
+                                  <span style={{ flex: 1, color: C.text, fontWeight: 600 }}>{k + 1}. {s.name}</span>
+                                  <span style={{ fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, color: s.color }}>{s.elo}</span>
+                                </div>
                               ))}
                             </div>
                           </div>
