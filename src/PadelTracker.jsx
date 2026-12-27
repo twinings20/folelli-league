@@ -2819,10 +2819,10 @@ export default function PadelTracker() {
                     const s = seasonOfDate(mm.date);
                     const snap = snaps[idx];
                     if (!snap) return;
-                    const t = players.filter(p => (cnt[p.id] || 0) >= MIN_MATCHES).map(p => ({ id: p.id, name: p.name, elo: snap[p.id] ?? startOf(p) })).sort((a, b) => b.elo - a.elo)[0];
+                    const t = players.map(p => ({ id: p.id, name: p.name, elo: snap[p.id] ?? startOf(p) })).sort((a, b) => b.elo - a.elo)[0];
                     if (t) champBySeason[s] = t;
                   });
-                  const podium = [...eloStats].filter(s => s.played >= MIN_MATCHES).sort((a, b) => b.elo - a.elo).slice(0, 3);
+                  const podium = [...eloStats].sort((a, b) => b.elo - a.elo).slice(0, 3);
                   const past = Object.keys(champBySeason).filter(s => s < nowYear).sort().reverse();
                   const medals = ["🥇", "🥈", "🥉"];
                   const mc = ["#E9F555", "#9eaebd", "#c07a3a"];
@@ -2832,7 +2832,7 @@ export default function PadelTracker() {
                         <div style={{ fontSize: 10, color: C.accent, fontWeight: 700, letterSpacing: 1.5 }}>🏆 CHAMPIONNAT {seasonLabel(nowYear)}</div>
                         <div style={{ fontSize: 10, color: C.muted, margin: "2px 0 10px" }}>Classement ELO · titre de champion attribué à la fin de la saison</div>
                         {podium.length === 0 ? (
-                          <div style={{ fontSize: 12, color: C.muted }}>Pas encore de classé : il faut au moins {MIN_MATCHES} matchs.</div>
+                          <div style={{ fontSize: 12, color: C.muted }}>Pas encore de joueurs.</div>
                         ) : podium.map((p, i) => (
                           <div key={p.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: i === 0 ? "12px 12px" : "8px 12px", marginBottom: 6, background: `linear-gradient(135deg, ${mc[i]}12, ${C.surface})`, border: `1px solid ${mc[i]}55`, borderRadius: 9 }}>
                             <span style={{ fontSize: i === 0 ? 26 : 20 }}>{medals[i]}</span>
@@ -2881,7 +2881,6 @@ export default function PadelTracker() {
 
                   return (
                     <>
-                      <Section title="👑 HISTORIQUE DU N°1" />
 
                       {/* Historique daté du n°1 */}
                       <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 10, padding: 14 }}>
@@ -2929,7 +2928,7 @@ export default function PadelTracker() {
 
                       {/* Chances de finir 1er (top 5) */}
                       {(() => {
-                        const top = [...eloStats].filter(s => s.played >= MIN_MATCHES).sort((a, b) => b.elo - a.elo).slice(0, 5);
+                        const top = [...eloStats].sort((a, b) => b.elo - a.elo).slice(0, 5);
                         if (top.length < 2) return null;
                         const w = top.map(s => Math.pow(10, s.elo / 400));
                         const tot = w.reduce((a, b) => a + b, 0);
@@ -2940,7 +2939,7 @@ export default function PadelTracker() {
                         return (
                           <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 10, padding: 14 }}>
                             <div style={{ fontSize: 11, color: C.muted, fontWeight: 600, letterSpacing: 1 }}>🎯 CHANCES DE FINIR 1ER</div>
-                            <div style={{ fontSize: 10, color: C.muted, margin: "2px 0 10px" }}>Les 5 premiers, estimées d'après l'ELO actuel · min. {MIN_MATCHES} matchs</div>
+                            <div style={{ fontSize: 10, color: C.muted, margin: "2px 0 10px" }}>Les 5 premiers du classement, estimées d'après leur ELO actuel</div>
                             {top.map((s, k) => (
                               <div key={s.id} style={{ marginBottom: 10 }}>
                                 <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginBottom: 4 }}>
