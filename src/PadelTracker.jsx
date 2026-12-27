@@ -1,11 +1,11 @@
 import { useState, useEffect, useRef } from "react";
 
 const C = {
-  bg:      "#101010",
-  surface: "#1a1a1a",
-  card:    "#222222",
-  border:  "#333333",
-  accent:  "#E9F555",   // jaune fluo du TC Folelli
+  bg:      "#09090B",
+  surface: "#141416",
+  card:    "#18181B",
+  border:  "#27272A",
+  accent:  "#CCFF00",   // jaune fluo du TC Folelli
   green:   "#52D17C",
   red:     "#ff6b6b",
   muted:   "#9a9a9a",
@@ -21,10 +21,10 @@ const css = `
   body { background: ${C.bg}; color: ${C.text}; font-family: 'Inter', sans-serif; min-height: 100vh; }
   ::-webkit-scrollbar { width: 6px; } ::-webkit-scrollbar-thumb { background: #2c3d27; border-radius: 3px; }
   input, select { background: #111A12; border: 1px solid #2c3d27; color: #e8ead4; border-radius: 6px; padding: 8px 12px; font-size: 14px; outline: none; width: 100%; }
-  input:focus, select:focus { border-color: #E9F555; }
+  input:focus, select:focus { border-color: #CCFF00; }
   button { cursor: pointer; border: none; font-family: 'Inter', sans-serif; font-weight: 600; border-radius: 6px; transition: all .15s; }
   @keyframes spin { to { transform: rotate(360deg); } }
-    @keyframes crownGlow { 0%,100% { box-shadow: 0 0 8px #E9F55533; } 50% { box-shadow: 0 0 20px #E9F55588; } }
+    @keyframes crownGlow { 0%,100% { box-shadow: 0 0 8px #CCFF0033; } 50% { box-shadow: 0 0 20px #CCFF0088; } }
   .crown-glow { animation: crownGlow 2.5s ease-in-out infinite; }
   @keyframes slideUpM { from { transform: translateY(100%); } to { transform: translateY(0); } }
   .slide-up { animation: popIn .22s cubic-bezier(.2,.8,.3,1) both; }
@@ -747,7 +747,7 @@ function CountUp({ target }) {
 }
 
 function Rank({ n, qualified }) {
-  const colors = ["#E9F555", "#9eaebd", "#c07a3a"];
+  const colors = ["#CCFF00", "#9eaebd", "#c07a3a"];
   const bg = colors[n - 1] || C.border;
   return (
     <span style={{
@@ -874,16 +874,16 @@ function PlayerModal({ player, qualifiedOnly, monthTitles, info, extras, matches
 
         {/* ── 3 stats clés ── */}
         <div style={{ display: "grid", gridTemplateColumns: "1.2fr 1fr 1fr", gap: 10, marginBottom: 14 }}>
-          <div style={{ background: `linear-gradient(135deg, ${C.accent}14, ${C.surface})`, border: `1px solid ${C.accent}44`, borderRadius: 10, padding: "12px 8px", textAlign: "center" }}>
+          <div style={{ background: `linear-gradient(135deg, ${C.accent}14, ${C.surface})`, border: `1px solid ${C.accent}44`, borderRadius: 16, padding: "12px 8px", textAlign: "center" }}>
             <div style={{ fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, fontSize: 30, color: C.accent, lineHeight: 1 }}><CountUp target={player.elo} /></div>
             <div style={{ fontSize: 9, color: C.muted, marginTop: 4, letterSpacing: 1 }}>ELO</div>
             {info && (() => { const d = player.elo - startOf(info); return player.played > 0 ? <div style={{ fontSize: 10, fontWeight: 700, marginTop: 3, color: d > 0 ? C.green : d < 0 ? C.red : C.muted }}>{d > 0 ? "+" : ""}{d} depuis le départ</div> : <div style={{ fontSize: 10, color: C.muted, marginTop: 3 }}>départ FFT</div>; })()}
           </div>
-          <div style={{ background: C.surface, borderRadius: 10, padding: "12px 8px", textAlign: "center" }}>
+          <div style={{ background: C.surface, borderRadius: 16, padding: "12px 8px", textAlign: "center" }}>
             <div style={{ fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, fontSize: 26, color: wrColor(winRate), lineHeight: 1.2 }}>{winRate}%</div>
             <div style={{ fontSize: 9, color: C.muted, marginTop: 2, letterSpacing: 0.5 }}>WIN RATE ({player.wins}V-{player.losses}D)</div>
           </div>
-          <div style={{ background: C.surface, borderRadius: 10, padding: "12px 8px", textAlign: "center" }}>
+          <div style={{ background: C.surface, borderRadius: 16, padding: "12px 8px", textAlign: "center" }}>
             <div style={{ fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, fontSize: 26, color: gamePct !== null ? wrColor(gamePct) : C.muted, lineHeight: 1.2 }}>{gamePct !== null ? gamePct + "%" : "—"}</div>
             <div style={{ fontSize: 9, color: C.muted, marginTop: 2, letterSpacing: 0.5 }}>JEUX GAGNÉS</div>
           </div>
@@ -893,7 +893,7 @@ function PlayerModal({ player, qualifiedOnly, monthTitles, info, extras, matches
         {extras && (
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", gap: 8, marginBottom: 14 }}>
             {[["🔥", "3es sets", extras.third[player.id]], ["7️⃣", "Sets au 7e jeu", extras.seven[player.id]], ["🥯", "6-0 donnés", extras.bagF[player.id]], ["😵", "6-0 reçus", extras.bagA[player.id]]].map(([ic, lb, v]) => (
-              <div key={lb} style={{ background: C.surface, borderRadius: 10, padding: "9px 4px", textAlign: "center" }}>
+              <div key={lb} style={{ background: C.surface, borderRadius: 16, padding: "9px 4px", textAlign: "center" }}>
                 <div style={{ fontSize: 14 }}>{ic}</div>
                 <div style={{ fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, fontSize: 20, color: C.accent, lineHeight: 1.1 }}>{v || 0}</div>
                 <div style={{ fontSize: 8.5, color: C.muted, letterSpacing: 0.3, marginTop: 2 }}>{lb}</div>
@@ -918,7 +918,7 @@ function PlayerModal({ player, qualifiedOnly, monthTitles, info, extras, matches
             return op ? op.name : "";
           };
           return (
-            <div style={{ background: C.surface, borderRadius: 10, padding: 12, marginBottom: 14 }}>
+            <div style={{ background: C.surface, borderRadius: 16, padding: 12, marginBottom: 14 }}>
               <div style={{ fontSize: 10, color: C.muted, fontWeight: 700, letterSpacing: 1.5, marginBottom: 8, textAlign: "center" }}>ÉVOLUTION DE L'ELO</div>
               <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 10, marginBottom: 8 }}>
                 <div style={{ textAlign: "center" }}>
@@ -948,7 +948,7 @@ function PlayerModal({ player, qualifiedOnly, monthTitles, info, extras, matches
 
         {/* ── Palmarès ── */}
         {titles.length > 0 && (
-          <div style={{ background: `linear-gradient(135deg, ${C.accent}10, ${C.surface})`, border: `1px solid ${C.accent}44`, borderRadius: 10, padding: "10px 14px", marginBottom: 14, display: "flex", alignItems: "center", gap: 10 }}>
+          <div style={{ background: `linear-gradient(135deg, ${C.accent}10, ${C.surface})`, border: `1px solid ${C.accent}44`, borderRadius: 16, padding: "10px 14px", marginBottom: 14, display: "flex", alignItems: "center", gap: 10 }}>
             <span style={{ fontSize: 20 }}>🏆</span>
             <div style={{ flex: 1 }}>
               <div style={{ fontSize: 10, color: C.muted, fontWeight: 700, letterSpacing: 1, marginBottom: 3 }}>PALMARÈS · {titles.length} TITRE{titles.length > 1 ? "S" : ""}</div>
@@ -973,7 +973,7 @@ function PlayerModal({ player, qualifiedOnly, monthTitles, info, extras, matches
           const line = pts.map(p => `${p.x},${p.y}`).join(" ");
           const selected = selPoint !== null && pts[selPoint] ? pts[selPoint] : null;
           return (
-            <div style={{ background: C.surface, borderRadius: 10, padding: 12, marginBottom: 14 }}>
+            <div style={{ background: C.surface, borderRadius: 16, padding: 12, marginBottom: 14 }}>
               <div style={{ fontSize: 10, color: C.muted, fontWeight: 700, letterSpacing: 1.5, marginBottom: 8, textAlign: "center" }}>
                 PLACE AU CLASSEMENT{useQ ? " (QUALIFIÉS)" : ""}
               </div>
@@ -1011,7 +1011,7 @@ function PlayerModal({ player, qualifiedOnly, monthTitles, info, extras, matches
                 <div key={selPoint} style={{
                   marginTop: 10, background: C.card,
                   border: `1px solid ${selected.won ? C.green + "44" : C.red + "44"}`,
-                  borderRadius: 8, padding: "10px 12px"
+                  borderRadius: 16, padding: "10px 12px"
                 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                     <div style={{ flex: 1, minWidth: 0 }}>
@@ -1032,7 +1032,7 @@ function PlayerModal({ player, qualifiedOnly, monthTitles, info, extras, matches
                 </div>
               )}
               {selected && selected.isToday && (
-                <div key={selPoint} style={{ marginTop: 10, background: C.card, border: `1px solid ${C.accent}44`, borderRadius: 8, padding: "10px 12px", textAlign: "center" }}>
+                <div key={selPoint} style={{ marginTop: 10, background: C.card, border: `1px solid ${C.accent}44`, borderRadius: 16, padding: "10px 12px", textAlign: "center" }}>
                   <span style={{ fontSize: 12, color: C.accent, fontWeight: 700 }}>Position actuelle : {rankLabel(selected.r)}{selected.r === 1 ? " 👑" : ""}</span>
                 </div>
               )}
@@ -1053,7 +1053,7 @@ function PlayerModal({ player, qualifiedOnly, monthTitles, info, extras, matches
         {player.topPartners && player.topPartners.length > 0 && (
           <>
             <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 2, color: C.muted, marginBottom: 8 }}>🤝 SES PARTENAIRES</div>
-            <div style={{ background: C.surface, borderRadius: 10, padding: "6px 12px", marginBottom: 14 }}>
+            <div style={{ background: C.surface, borderRadius: 16, padding: "6px 12px", marginBottom: 14 }}>
               {player.topPartners.map((p, i) => (
                 <div key={i} style={{ display: "flex", alignItems: "center", gap: 10, padding: "7px 0", borderBottom: i < player.topPartners.length - 1 ? `1px solid ${C.border}55` : "none" }}>
                   <span style={{ fontSize: 11, color: C.muted, fontWeight: 700, width: 14 }}>{i + 1}.</span>
@@ -1070,21 +1070,21 @@ function PlayerModal({ player, qualifiedOnly, monthTitles, info, extras, matches
         <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 2, color: C.muted, marginBottom: 8 }}>RIVALITÉS</div>
         <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 8 }}>
           {player.rival && (
-            <div style={{ display: "flex", alignItems: "center", gap: 10, background: C.surface, borderRadius: 8, padding: "8px 12px" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 10, background: C.surface, borderRadius: 16, padding: "8px 12px" }}>
               <span style={{ fontSize: 16 }}>⚔️</span>
               <span style={{ fontSize: 10, color: C.muted, fontWeight: 700, width: 88, flexShrink: 0 }}>RIVAL</span>
               <span style={{ fontSize: 11.5, fontWeight: 600, color: C.accent }}>{player.rival.name} ({player.rival.total} confrontation{player.rival.total > 1 ? "s" : ""} · {player.rival.w}V-{player.rival.total - player.rival.w}D)</span>
             </div>
           )}
           {player.beteNoire && (
-            <div style={{ display: "flex", alignItems: "center", gap: 10, background: C.surface, borderRadius: 8, padding: "8px 12px" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 10, background: C.surface, borderRadius: 16, padding: "8px 12px" }}>
               <span style={{ fontSize: 16 }}>💀</span>
               <span style={{ fontSize: 10, color: C.muted, fontWeight: 700, width: 88, flexShrink: 0 }}>BÊTE NOIRE</span>
               <span style={{ fontSize: 11.5, fontWeight: 600, color: C.red }}>{player.beteNoire.name} ({player.beteNoire.w}V-{player.beteNoire.total - player.beteNoire.w}D)</span>
             </div>
           )}
           {player.victime && (
-            <div style={{ display: "flex", alignItems: "center", gap: 10, background: C.surface, borderRadius: 8, padding: "8px 12px" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 10, background: C.surface, borderRadius: 16, padding: "8px 12px" }}>
               <span style={{ fontSize: 16 }}>😏</span>
               <span style={{ fontSize: 10, color: C.muted, fontWeight: 700, width: 88, flexShrink: 0 }}>VICTIME FAVORITE</span>
               <span style={{ fontSize: 11.5, fontWeight: 600, color: C.blue }}>{player.victime.name} ({player.victime.w}V-{player.victime.total - player.victime.w}D)</span>
@@ -1143,7 +1143,7 @@ export default function PadelTracker() {
   const [flash, setFlash] = useState(null);
   const [selectedPlayer, setSelectedPlayer] = useState(null);
   const [h2hA, setH2hA] = useState("");
-  const [showOnlyQualified, setShowOnlyQualified] = useState(true);
+  const [showOnlyQualified, setShowOnlyQualified] = useState(false);
   const [activeRecord, setActiveRecord] = useState(null);
   const [selectedDuo, setSelectedDuo] = useState(null);
   const [adminCode, setAdminCode] = useState(() => { try { return localStorage.getItem(ADMIN_CODE_STORAGE) || ""; } catch { return ""; } });
@@ -1386,7 +1386,7 @@ export default function PadelTracker() {
           padding: "14px 20px", display: "flex", alignItems: "center", gap: 14
         }}>
           {/* Écusson */}
-          <img src={LOGO_SRC} alt="TC Folelli" className="crown-glow" style={{ width: 46, height: 54, flexShrink: 0, objectFit: "contain", filter: "drop-shadow(0 0 8px #E9F55544)" }} />
+          <img src={LOGO_SRC} alt="TC Folelli" className="crown-glow" style={{ width: 46, height: 54, flexShrink: 0, objectFit: "contain", filter: "drop-shadow(0 0 8px #CCFF0044)" }} />
           <div style={{ minWidth: 0 }}>
             <div style={{ display: "flex", alignItems: "baseline", gap: 6 }}>
               <span style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: 26, letterSpacing: 2, color: C.text, lineHeight: 1 }}>TC FOLELLI</span>
@@ -1409,7 +1409,7 @@ export default function PadelTracker() {
         <div style={{ display: "none" }}>
           {[["padel", "PADEL"], ["tennis", "🎾 TENNIS"]].map(([id, label]) => (
             <button key={id} onClick={() => setSport(id)} style={{
-              flex: 1, padding: "8px 0", borderRadius: 8, fontSize: 12, fontWeight: 700, letterSpacing: 1.5,
+              flex: 1, padding: "8px 0", borderRadius: 16, fontSize: 12, fontWeight: 700, letterSpacing: 1.5,
               border: `1px solid ${sport === id ? C.accent : C.border}`,
               background: sport === id ? C.accent + "22" : "transparent",
               color: sport === id ? C.accent : C.muted,
@@ -1423,7 +1423,7 @@ export default function PadelTracker() {
           </div>
         )}
 
-        <div key={tab} className="fade-tab" style={{ padding: "16px 16px calc(90px + env(safe-area-inset-bottom))", maxWidth: 640, margin: "0 auto" }}>
+        <div key={tab} className="fade-tab" style={{ padding: "16px 16px calc(110px + env(safe-area-inset-bottom))", maxWidth: 640, margin: "0 auto" }}>
 
           {/* ── CLASSEMENT ELO ── */}
           {/* ── ACCUEIL ── */}
@@ -1509,15 +1509,15 @@ export default function PadelTracker() {
 
                 {/* Compteurs */}
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 10, marginBottom: 16 }}>
-                  <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 10, padding: "12px 8px", textAlign: "center" }}>
+                  <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 16, padding: "12px 8px", textAlign: "center" }}>
                     <div style={{ fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, fontSize: 24, color: C.accent, lineHeight: 1 }}>{matches.length}</div>
                     <div style={{ fontSize: 9, color: C.muted, marginTop: 4, lineHeight: 1.3 }}>matchs joués</div>
                   </div>
-                  <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 10, padding: "12px 8px", textAlign: "center" }}>
+                  <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 16, padding: "12px 8px", textAlign: "center" }}>
                     <div style={{ fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, fontSize: 24, color: daysColor, lineHeight: 1 }}>{days !== null ? `${days}j` : "—"}</div>
                     <div style={{ fontSize: 9, color: C.muted, marginTop: 4, lineHeight: 1.3 }}>depuis le dernier match</div>
                   </div>
-                  <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 10, padding: "12px 8px", textAlign: "center" }}>
+                  <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 16, padding: "12px 8px", textAlign: "center" }}>
                     <div style={{ fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, fontSize: 24, color: C.accent, lineHeight: 1 }}>{qualified.length}</div>
                     <div style={{ fontSize: 9, color: C.muted, marginTop: 4, lineHeight: 1.3 }}>joueurs classés</div>
                   </div>
@@ -1536,7 +1536,7 @@ export default function PadelTracker() {
                   const setsTxt = lm.sets.map(s => aWin ? `${s.a}-${s.b}` : `${s.b}-${s.a}`).join(" · ");
                   const dateTxt = new Date(lm.date).toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
                   return (
-                    <div style={{ background: C.card, border: `1px solid ${C.accent}44`, borderRadius: 10, padding: 14, marginBottom: 16 }}>
+                    <div style={{ background: C.card, border: `1px solid ${C.accent}44`, borderRadius: 16, padding: 14, marginBottom: 16 }}>
                       <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
                         <span style={{ fontSize: 10, letterSpacing: 2, color: C.accent, fontWeight: 700 }}>🎾 DERNIER MATCH</span>
                         <span style={{ fontSize: 10, color: C.muted }}>{dateTxt}</span>
@@ -1566,7 +1566,7 @@ export default function PadelTracker() {
                       {picks.map((r, i) => (
                         <div key={i} className="tile-press" onClick={() => setActiveRecord(r)} style={{
                           background: `linear-gradient(160deg, ${r.color}10, ${C.card} 60%)`,
-                          border: `1px solid ${r.color}33`, borderRadius: 12,
+                          border: `1px solid ${r.color}33`, borderRadius: 20,
                           padding: "14px 12px", textAlign: "center", cursor: "pointer"
                         }}>
                           <div style={{ fontSize: 24 }}>{r.icon}</div>
@@ -1585,9 +1585,9 @@ export default function PadelTracker() {
                   <div style={{ marginBottom: 16 }}>
                     <div style={{ fontSize: 10, letterSpacing: 2, color: C.muted, fontWeight: 700, marginBottom: 8 }}>LE PODIUM</div>
                     {qualified.slice(0, 3).map((p, i) => {
-                      const pc = ["#E9F555", "#9eaebd", "#c07a3a"][i];
+                      const pc = ["#CCFF00", "#9eaebd", "#c07a3a"][i];
                       return (
-                        <div key={p.id} className="tile-press" onClick={() => setSelectedPlayer(p)} style={{ display: "flex", alignItems: "center", gap: 10, background: `linear-gradient(135deg, ${pc}10, ${C.card})`, border: `1px solid ${pc}44`, borderRadius: 8, padding: "10px 12px", marginBottom: 6, cursor: "pointer" }}>
+                        <div key={p.id} className="tile-press" onClick={() => setSelectedPlayer(p)} style={{ display: "flex", alignItems: "center", gap: 10, background: `linear-gradient(135deg, ${pc}10, ${C.card})`, border: `1px solid ${pc}44`, borderRadius: 16, padding: "10px 12px", marginBottom: 6, cursor: "pointer" }}>
                           <span style={{ width: 24, height: 24, borderRadius: "50%", background: pc, color: "#080E0A", fontSize: 12, fontWeight: 700, display: "inline-flex", alignItems: "center", justifyContent: "center" }}>{i + 1}</span>
                           <span style={{ flex: 1, fontSize: 13, fontWeight: 600 }}>{p.name}</span>
                           <span style={{ fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, fontSize: 18, color: pc }}>{p.elo}</span>
@@ -1599,10 +1599,10 @@ export default function PadelTracker() {
 
                 {/* CTA */}
                 <div style={{ display: "flex", gap: 10 }}>
-                  <button onClick={() => setTab("ranking")} style={{ flex: 1, background: C.accent, color: "#080E0A", fontWeight: 700, borderRadius: 10, padding: "14px", fontSize: 13 }}>
+                  <button onClick={() => setTab("ranking")} style={{ flex: 1, background: C.accent, color: "#080E0A", fontWeight: 700, borderRadius: 16, padding: "14px", fontSize: 13 }}>
                     VOIR LE CLASSEMENT
                   </button>
-                  <button onClick={() => setTab("match")} style={{ flex: 1, background: "transparent", border: `1px solid ${C.border}`, color: C.text, fontWeight: 600, borderRadius: 10, padding: "14px", fontSize: 13 }}>
+                  <button onClick={() => setTab("match")} style={{ flex: 1, background: "transparent", border: `1px solid ${C.border}`, color: C.text, fontWeight: 600, borderRadius: 16, padding: "14px", fontSize: 13 }}>
                     + NOUVEAU MATCH
                   </button>
                 </div>
@@ -1620,7 +1620,7 @@ export default function PadelTracker() {
                       </div>
                       <div style={{ fontSize: 11, color: C.muted, fontWeight: 600, letterSpacing: 1, marginBottom: 10 }}>CLASSEMENT</div>
                       {activeRecord.top3.map(([label, value], i) => (
-                        <div key={i} style={{ display: "flex", alignItems: "center", gap: 10, background: C.surface, border: `1px solid ${i === 0 ? C.accent + "55" : C.border}`, borderRadius: 8, padding: "10px 12px", marginBottom: 8 }}>
+                        <div key={i} style={{ display: "flex", alignItems: "center", gap: 10, background: C.surface, border: `1px solid ${i === 0 ? C.accent + "55" : C.border}`, borderRadius: 16, padding: "10px 12px", marginBottom: 8 }}>
                           <span style={{ fontSize: 20 }}>{["🥇", "🥈", "🥉"][i]}</span>
                           <span style={{ flex: 1, fontSize: 13, fontWeight: i === 0 ? 700 : 500, color: C.text }}>{label}</span>
                           <span style={{ fontSize: 13, fontWeight: 700, color: activeRecord.color }}>{value}</span>
@@ -1654,7 +1654,7 @@ export default function PadelTracker() {
                       width: 14, height: 14, borderRadius: "50%", background: "#fff", transition: "left .2s" }} />
                   </div>
                   <span style={{ fontSize: 12, fontWeight: 600, color: showOnlyQualified ? C.accent : C.muted, whiteSpace: "nowrap" }}>
-                    Qualifiés ({MIN_MATCHES}+ matchs)
+                    Éligibles au trophée ({MIN_MATCHES}+ matchs)
                   </span>
                 </div>
               </div>
@@ -1671,10 +1671,10 @@ export default function PadelTracker() {
 
               {(() => {
                 const displayed = showOnlyQualified ? eloStats.filter(p => p.played >= MIN_MATCHES) : eloStats;
-                const rankColors = ["#E9F555", "#9eaebd", "#c07a3a"];
+                const rankColors = ["#CCFF00", "#9eaebd", "#c07a3a"];
                 return displayed.map((p, i) => {
                   const qualified = p.played >= MIN_MATCHES;
-                  const glowColor = i < 3 && qualified ? rankColors[i] : null;
+                  const glowColor = i < 3 ? rankColors[i] : null;
                   return (
                     <div key={p.id}
                       onClick={() => setSelectedPlayer(p)}
@@ -1683,15 +1683,15 @@ export default function PadelTracker() {
                         display: "grid", gridTemplateColumns: "30px 1fr 46px 46px 58px", gap: 8, alignItems: "center",
                         background: glowColor ? `linear-gradient(135deg, ${glowColor}12, ${C.card})` : C.card,
                         border: `1px solid ${glowColor ? glowColor + "55" : C.border}`,
-                        borderRadius: 8, padding: "10px 12px", cursor: "pointer",
+                        borderRadius: 16, padding: "10px 12px", cursor: "pointer",
                         boxShadow: glowColor ? `0 0 12px ${glowColor}22, inset 0 0 20px ${glowColor}08` : "none",
                       }}>
                       <Rank n={i + 1} qualified={true} />
                       <div style={{ minWidth: 0, overflow: "hidden" }}>
                         <div style={{ fontSize: 13, fontWeight: 600, color: C.text }}>{p.name}{(() => { const rk = players.find(x => x.id === p.id)?.tennisRank; return rk ? <span style={{ marginLeft: 6, fontSize: 10, fontWeight: 700, color: C.accent, border: `1px solid ${C.accent}55`, borderRadius: 4, padding: "0 4px" }}>{rk}</span> : null; })()}</div>
-                        {(p.rankMove !== 0 && qualified) || p.played < MIN_MATCHES || p.streak >= 2 ? (
+                        {p.rankMove !== 0 || p.played < MIN_MATCHES || p.streak >= 2 ? (
                           <div style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 2, flexWrap: "wrap" }}>
-                            {p.rankMove !== 0 && qualified && (
+                            {p.rankMove !== 0 && (
                               <span style={{
                                 fontSize: 10, fontWeight: 700,
                                 color: p.rankMove > 0 ? C.green : C.red,
@@ -1703,7 +1703,7 @@ export default function PadelTracker() {
                               </span>
                             )}
                             {p.played < MIN_MATCHES && (
-                              <span style={{ fontSize: 10, color: C.muted }}>{p.played}/{MIN_MATCHES} matchs</span>
+                              <span style={{ fontSize: 10, color: C.muted }}>{p.played}/{MIN_MATCHES} matchs · pas encore éligible</span>
                             )}
                             {p.streak >= 2 && <StreakBadge streak={p.streak} streakType={p.streakType} />}
                           </div>
@@ -1727,9 +1727,9 @@ export default function PadelTracker() {
                 });
               })()}
 
-              {!showOnlyQualified && eloStats.some(p => p.played < MIN_MATCHES) && (
+              {eloStats.some(p => p.played < MIN_MATCHES) && (
                 <p style={{ fontSize: 11, color: C.muted, textAlign: "center" }}>
-                  Les joueurs avec moins de {MIN_MATCHES} matchs ne sont pas encore qualifiés (affichés en bas de classement).
+                  Classement de tous les joueurs, selon l'ELO (le rang FFT fixe le départ). Les joueurs à moins de {MIN_MATCHES} matchs ne sont pas encore éligibles aux trophées.
                 </p>
               )}
 
@@ -1759,7 +1759,7 @@ export default function PadelTracker() {
             const pNameD = id => players.find(p => p.id === id)?.name || "?";
             return (
               <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-                <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 8, padding: "10px 14px", fontSize: 12, color: C.muted }}>
+                <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 16, padding: "10px 14px", fontSize: 12, color: C.muted }}>
                   🤝 Paires avec <b style={{ color: C.text }}>2+ matchs ensemble</b> · classées par <b style={{ color: C.accent }}>ELO de duo</b> (départ 1000) · Appuie sur un duo pour ses stats
                 </div>
 
@@ -1774,7 +1774,7 @@ export default function PadelTracker() {
                 )}
 
                 {duos.map((d, i) => {
-                  const colors = ["#E9F555","#9eaebd","#c07a3a"];
+                  const colors = ["#CCFF00","#9eaebd","#c07a3a"];
                   const rankColor = colors[i] || C.border;
                   const isTop = i < 3;
                   return (
@@ -1785,7 +1785,7 @@ export default function PadelTracker() {
                         display: "grid", gridTemplateColumns: "30px 1fr 50px 50px 60px", gap: 8, alignItems: "center",
                         background: isTop ? `linear-gradient(135deg, ${rankColor}12, ${C.card})` : C.card,
                         border: `1px solid ${isTop ? rankColor + "55" : C.border}`,
-                        borderRadius: 8, padding: "12px 12px", cursor: "pointer",
+                        borderRadius: 16, padding: "12px 12px", cursor: "pointer",
                         boxShadow: isTop ? `0 0 12px ${rankColor}22` : "none"
                       }}>
                       <span style={{
@@ -1846,15 +1846,15 @@ export default function PadelTracker() {
 
                       {/* Core stats */}
                       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8, marginBottom: 14 }}>
-                        <div style={{ background: C.surface, borderRadius: 8, padding: 10, textAlign: "center" }}>
+                        <div style={{ background: C.surface, borderRadius: 16, padding: 10, textAlign: "center" }}>
                           <div style={{ fontSize: 20, fontWeight: 700, color: C.green }}>{selectedDuo.w}</div>
                           <div style={{ fontSize: 11, color: C.muted }}>Victoires</div>
                         </div>
-                        <div style={{ background: C.surface, borderRadius: 8, padding: 10, textAlign: "center" }}>
+                        <div style={{ background: C.surface, borderRadius: 16, padding: 10, textAlign: "center" }}>
                           <div style={{ fontSize: 20, fontWeight: 700, color: C.red }}>{selectedDuo.l}</div>
                           <div style={{ fontSize: 11, color: C.muted }}>Défaites</div>
                         </div>
-                        <div style={{ background: C.surface, borderRadius: 8, padding: 10, textAlign: "center" }}>
+                        <div style={{ background: C.surface, borderRadius: 16, padding: 10, textAlign: "center" }}>
                           <div style={{ fontSize: 20, fontWeight: 700, color: C.accent }}>{selectedDuo.winRate}%</div>
                           <div style={{ fontSize: 11, color: C.muted }}>Win rate</div>
                         </div>
@@ -1862,15 +1862,15 @@ export default function PadelTracker() {
 
                       {/* Games */}
                       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8, marginBottom: 14 }}>
-                        <div style={{ background: C.surface, borderRadius: 8, padding: 10, textAlign: "center" }}>
+                        <div style={{ background: C.surface, borderRadius: 16, padding: 10, textAlign: "center" }}>
                           <div style={{ fontSize: 20, fontWeight: 700, color: C.green }}>{selectedDuo.gamesW}</div>
                           <div style={{ fontSize: 11, color: C.muted }}>Jeux gagnés</div>
                         </div>
-                        <div style={{ background: C.surface, borderRadius: 8, padding: 10, textAlign: "center" }}>
+                        <div style={{ background: C.surface, borderRadius: 16, padding: 10, textAlign: "center" }}>
                           <div style={{ fontSize: 20, fontWeight: 700, color: C.red }}>{selectedDuo.gamesL}</div>
                           <div style={{ fontSize: 11, color: C.muted }}>Jeux perdus</div>
                         </div>
-                        <div style={{ background: C.surface, borderRadius: 8, padding: 10, textAlign: "center" }}>
+                        <div style={{ background: C.surface, borderRadius: 16, padding: 10, textAlign: "center" }}>
                           <div style={{ fontSize: 20, fontWeight: 700, color: (selectedDuo.gamesW - selectedDuo.gamesL) > 0 ? C.green : (selectedDuo.gamesW - selectedDuo.gamesL) < 0 ? C.red : C.muted }}>
                             {(selectedDuo.gamesW - selectedDuo.gamesL) > 0 ? "+" : ""}{selectedDuo.gamesW - selectedDuo.gamesL}
                           </div>
@@ -1879,7 +1879,7 @@ export default function PadelTracker() {
                       </div>
 
                       {/* Synergie */}
-                      <div style={{ background: C.surface, border: `1px solid ${selectedDuo.synergy > 0 ? C.green + "44" : selectedDuo.synergy < 0 ? C.red + "44" : C.border}`, borderRadius: 8, padding: 12, marginBottom: 14 }}>
+                      <div style={{ background: C.surface, border: `1px solid ${selectedDuo.synergy > 0 ? C.green + "44" : selectedDuo.synergy < 0 ? C.red + "44" : C.border}`, borderRadius: 16, padding: 12, marginBottom: 14 }}>
                         <div style={{ fontSize: 11, color: C.muted, fontWeight: 600, letterSpacing: 1, marginBottom: 6 }}>⚗️ COMPLÉMENTARITÉ</div>
                         <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: C.textSub, marginBottom: 6 }}>
                           <span>Win rate du duo : <b style={{ color: C.text }}>{selectedDuo.winRate}%</b></span>
@@ -1904,7 +1904,7 @@ export default function PadelTracker() {
                           const oSets = displaySets.filter(s => s.b > s.a).length;
                           const dateStr = new Date(m.date).toLocaleDateString("fr-FR", { day: "2-digit", month: "short" });
                           return (
-                            <div key={idx} style={{ background: C.surface, border: `1px solid ${m.won ? C.green + "33" : C.red + "33"}`, borderRadius: 8, padding: 10 }}>
+                            <div key={idx} style={{ background: C.surface, border: `1px solid ${m.won ? C.green + "33" : C.red + "33"}`, borderRadius: 16, padding: 10 }}>
                               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                                 <div>
                                   <span style={{ fontSize: 11, fontWeight: 700, color: m.won ? C.green : C.red }}>{m.won ? "VICTOIRE" : "DÉFAITE"}</span>
@@ -2056,7 +2056,7 @@ export default function PadelTracker() {
                 </div>
 
                 {(!h2hA || !h2hB) && (
-                  <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 10, padding: 20, textAlign: "center", color: C.muted, fontSize: 13 }}>
+                  <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 16, padding: 20, textAlign: "center", color: C.muted, fontSize: 13 }}>
                     Sélectionne deux joueurs pour voir leur rivalité.
                   </div>
                 )}
@@ -2064,7 +2064,7 @@ export default function PadelTracker() {
                 {h2hA && h2hB && h2hA !== h2hB && sA && sB && (
                   <>
                     {/* ── Affiche du duel ── */}
-                    <div style={{ background: `linear-gradient(160deg, ${C.accent}0C, ${C.card})`, border: `1px solid ${C.border}`, borderRadius: 12, padding: "18px 14px", textAlign: "center" }}>
+                    <div style={{ background: `linear-gradient(160deg, ${C.accent}0C, ${C.card})`, border: `1px solid ${C.border}`, borderRadius: 20, padding: "18px 14px", textAlign: "center" }}>
                       <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 8 }}>
                         <div style={{ flex: 1, minWidth: 0 }}>
                           <div style={{ fontFamily: "'Bebas Neue'", fontSize: 20, letterSpacing: 1.5, lineHeight: 1.1 }}>{pName(h2hA).toUpperCase()}</div>
@@ -2098,7 +2098,7 @@ export default function PadelTracker() {
 
                     {/* ── Indice Folelli ── */}
                     {indice !== null && (
-                      <div style={{ background: C.card, border: `1px solid ${C.accent}33`, borderRadius: 10, padding: 12 }}>
+                      <div style={{ background: C.card, border: `1px solid ${C.accent}33`, borderRadius: 16, padding: 12 }}>
                         <div style={{ fontSize: 10, color: C.accent, fontWeight: 700, letterSpacing: 1.5, marginBottom: 8 }}>⚡ INDICE FOLELLI — PROCHAIN DUEL</div>
                         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                           <span style={{ fontSize: 12, fontWeight: 700, width: 44 }}>{indice}%</span>
@@ -2117,7 +2117,7 @@ export default function PadelTracker() {
                     {/* ── Stats de la rivalité ── */}
                     {total > 0 && (
                       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-                        <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 10, padding: 12, textAlign: "center" }}>
+                        <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 16, padding: 12, textAlign: "center" }}>
                           <div style={{ fontSize: 9, color: C.muted, fontWeight: 700, letterSpacing: 1 }}>🎾 JEUX DANS LES DUELS</div>
                           <div style={{ fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, fontSize: 22, marginTop: 4 }}>
                             <span style={{ color: gA >= gB ? C.green : C.text }}>{gA}</span>
@@ -2128,7 +2128,7 @@ export default function PadelTracker() {
                             {gA === gB ? "Égalité parfaite" : `${pName(gA > gB ? h2hA : h2hB).split(" ")[0]} domine les échanges`}
                           </div>
                         </div>
-                        <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 10, padding: 12, textAlign: "center" }}>
+                        <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 16, padding: 12, textAlign: "center" }}>
                           <div style={{ fontSize: 9, color: C.muted, fontWeight: 700, letterSpacing: 1 }}>📈 DYNAMIQUE</div>
                           <div style={{ display: "flex", justifyContent: "center", gap: 5, marginTop: 7 }}>
                             {last3Squares.map((won, i) => (
@@ -2152,7 +2152,7 @@ export default function PadelTracker() {
 
                     {/* ── Ensemble ── */}
                     {togN > 0 && (
-                      <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 10, padding: 12, display: "flex", alignItems: "center", gap: 12 }}>
+                      <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 16, padding: 12, display: "flex", alignItems: "center", gap: 12 }}>
                         <span style={{ fontSize: 22 }}>🤝</span>
                         <div style={{ flex: 1 }}>
                           <div style={{ fontSize: 10, color: C.muted, fontWeight: 700, letterSpacing: 1 }}>ET EN ÉQUIPE ENSEMBLE ?</div>
@@ -2177,7 +2177,7 @@ export default function PadelTracker() {
                       const setsTxt = m.sets.map(s => aWin ? `${s.a}-${s.b}` : `${s.b}-${s.a}`).join(" · ");
                       const dateStr = new Date(m.date).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
                       return (
-                        <div style={{ background: `linear-gradient(135deg, ${C.accent}0A, ${C.card})`, border: `1px solid ${C.accent}33`, borderRadius: 10, padding: 12 }}>
+                        <div style={{ background: `linear-gradient(135deg, ${C.accent}0A, ${C.card})`, border: `1px solid ${C.accent}33`, borderRadius: 16, padding: 12 }}>
                           <div style={{ fontSize: 10, color: C.accent, fontWeight: 700, letterSpacing: 1.5, marginBottom: 6 }}>💥 LE MATCH RÉFÉRENCE</div>
                           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
                             <div style={{ minWidth: 0 }}>
@@ -2205,7 +2205,7 @@ export default function PadelTracker() {
                           const pBpartner = pAinA ? tm(m.b1, m.b2).find(x => x !== h2hB) : tm(m.a1, m.a2).find(x => x !== h2hB);
                           const displaySets = m.sets.map(s => pAinA ? s : { a: s.b, b: s.a });
                           return (
-                            <div key={m.id} style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 10, padding: 12 }}>
+                            <div key={m.id} style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 16, padding: 12 }}>
                               <div style={{ fontSize: 11, color: C.muted, marginBottom: 8 }}>{dateStr}{m.superTieBreak ? " · STB" : ""}</div>
                               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                                 <div style={{ flex: 1, textAlign: "right" }}>
@@ -2296,7 +2296,7 @@ export default function PadelTracker() {
             const Top3 = ({ entries, valueColor, limit = 8 }) => (
               <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                 {entries.slice(0, limit).map((e, i) => (
-                  <div key={i} style={{ display: "flex", alignItems: "center", gap: 10, background: C.surface, border: `1px solid ${i === 0 ? C.accent + "55" : C.border}`, borderRadius: 8, padding: "10px 12px" }}>
+                  <div key={i} style={{ display: "flex", alignItems: "center", gap: 10, background: C.surface, border: `1px solid ${i === 0 ? C.accent + "55" : C.border}`, borderRadius: 16, padding: "10px 12px" }}>
                     <span style={{ fontSize: 20, width: 24, textAlign: "center" }}>{medals[i] || <span style={{ fontSize: 13, color: C.muted, fontWeight: 700 }}>{i + 1}</span>}</span>
                     <span style={{ flex: 1, fontSize: 13, fontWeight: i === 0 ? 700 : 500, color: C.text }}>{e.label}</span>
                     <span style={{ fontSize: 13, fontWeight: 700, color: valueColor || C.accent }}>{e.value}</span>
@@ -2455,7 +2455,7 @@ export default function PadelTracker() {
                 style={{
                   background: `linear-gradient(160deg, ${r.color}10, ${C.card} 60%)`,
                   border: `1px solid ${r.color}33`,
-                  borderRadius: 12, padding: "14px 12px", cursor: "pointer",
+                  borderRadius: 20, padding: "14px 12px", cursor: "pointer",
                   display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", gap: 6,
                   minHeight: 120, justifyContent: "center"
                 }}>
@@ -2494,7 +2494,7 @@ export default function PadelTracker() {
             return (
               <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
                 {playerRecords.length === 0 && (
-                  <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 12, padding: 18, textAlign: "center" }}>
+                  <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 20, padding: 18, textAlign: "center" }}>
                     <div style={{ fontSize: 28 }}>📊</div>
                     <div style={{ fontSize: 14, fontWeight: 700, marginTop: 6 }}>Pas encore de statistiques</div>
                     <div style={{ fontSize: 12, color: C.muted, marginTop: 6, lineHeight: 1.5 }}>
@@ -2528,7 +2528,7 @@ export default function PadelTracker() {
             const Top3 = ({ entries, valueColor, limit = 8 }) => (
               <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                 {entries.slice(0, limit).map((e, i) => (
-                  <div key={i} style={{ display: "flex", alignItems: "center", gap: 10, background: C.surface, border: `1px solid ${i === 0 ? C.accent + "55" : C.border}`, borderRadius: 8, padding: "10px 12px" }}>
+                  <div key={i} style={{ display: "flex", alignItems: "center", gap: 10, background: C.surface, border: `1px solid ${i === 0 ? C.accent + "55" : C.border}`, borderRadius: 16, padding: "10px 12px" }}>
                     <span style={{ fontSize: 20, width: 24, textAlign: "center" }}>{medals[i] || <span style={{ fontSize: 13, color: C.muted, fontWeight: 700 }}>{i + 1}</span>}</span>
                     <span style={{ flex: 1, fontSize: 13, fontWeight: i === 0 ? 700 : 500, color: C.text }}>{e.label}</span>
                     <span style={{ fontSize: 13, fontWeight: 700, color: valueColor || C.accent }}>{e.value}</span>
@@ -2540,7 +2540,7 @@ export default function PadelTracker() {
             const RecordCard = ({ icon, title, value, sub, color, detail }) => (
               <div onClick={() => detail && setActiveRecord({ icon, title, value, sub, color, detail })}
                 style={{ background: C.card, border: `1px solid ${C.border}`,
-                  borderRadius: 10, padding: "14px 16px", display: "flex", alignItems: "center", gap: 14,
+                  borderRadius: 16, padding: "14px 16px", display: "flex", alignItems: "center", gap: 14,
                   cursor: detail ? "pointer" : "default" }}>
                 <span style={{ fontSize: 28, flexShrink: 0 }}>{icon}</span>
                 <div style={{ flex: 1, minWidth: 0 }}>
@@ -2597,7 +2597,7 @@ export default function PadelTracker() {
               <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
 
                 {/* ── Sous-menu ── */}
-                <div style={{ display: "flex", background: C.surface, border: `1px solid ${C.border}`, borderRadius: 10, padding: 4, gap: 4 }}>
+                <div style={{ display: "flex", background: C.surface, border: `1px solid ${C.border}`, borderRadius: 16, padding: 4, gap: 4 }}>
                   {[["mois", "🏆 Titres"], ["regnes", "🥇 Champion"]].map(([id, label]) => (
                     <button key={id} onClick={() => setPalmaresView(id)} style={{
                       flex: 1, padding: "9px 0", borderRadius: 7, fontSize: 12, fontWeight: 700,
@@ -2643,7 +2643,7 @@ export default function PadelTracker() {
                       <div style={{ display: "flex", gap: 6 }}>
                         {[["mois", "🏆 Mois"], ["annee", "👑 Saison"]].map(([id, label]) => (
                           <button key={id} onClick={() => setTitrePeriod(id)} style={{
-                            flex: 1, padding: "8px 0", borderRadius: 8, fontSize: 11, fontWeight: 700,
+                            flex: 1, padding: "8px 0", borderRadius: 16, fontSize: 11, fontWeight: 700,
                             border: `1px solid ${titrePeriod === id ? C.accent : C.border}`,
                             background: titrePeriod === id ? C.accent + "18" : "transparent",
                             color: titrePeriod === id ? C.accent : C.muted,
@@ -2657,20 +2657,20 @@ export default function PadelTracker() {
 
                       {/* Course en cours */}
                       {titrePeriod === "annee" ? null : currentRace ? (
-                        <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 10, padding: 14 }}>
+                        <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 16, padding: 14 }}>
                           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 4 }}>
                             <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1.5 }}>{cfg.icon} COURSE — {cfg.label(cfg.currentKey).toUpperCase()}</span>
                             <span style={{ fontSize: 10, color: C.green }}>● {cfg.daysLeft}j restant{cfg.daysLeft > 1 ? "s" : ""}</span>
                           </div>
                           <div style={{ marginTop: 6 }}>
                             {currentRace.slice(0, 5).map((r, i) => {
-                              const rc = ["#E9F555", "#9eaebd", "#c07a3a"][i] || null;
+                              const rc = ["#CCFF00", "#9eaebd", "#c07a3a"][i] || null;
                               const detail = titrePeriod === "mois" ? monthly[cfg.currentKey].find(x => x.id === r.id) : null;
                               return (
                                 <div key={r.id} style={{
                                   display: "flex", alignItems: "center", gap: 10, padding: "8px 10px", marginBottom: 6,
                                   background: rc ? `linear-gradient(135deg, ${rc}10, ${C.surface})` : C.surface,
-                                  border: `1px solid ${rc ? rc + "44" : C.border}`, borderRadius: 8
+                                  border: `1px solid ${rc ? rc + "44" : C.border}`, borderRadius: 16
                                 }}>
                                   <span style={{ width: 22, height: 22, borderRadius: "50%", flexShrink: 0, background: rc || "transparent", border: rc ? "none" : `1px solid ${C.border}`, color: rc ? "#080E0A" : C.muted, fontSize: 11, fontWeight: 700, display: "inline-flex", alignItems: "center", justifyContent: "center" }}>{i + 1}</span>
                                   <div style={{ flex: 1, minWidth: 0 }}>
@@ -2697,10 +2697,10 @@ export default function PadelTracker() {
                             detail: <Top3 valueColor={color} entries={top3.slice(0, 5).map(e => ({ label: `${e.name} (${e.played} matchs)`, value: valueFmt(e.val) }))} />
                           })} style={{
                             background: `linear-gradient(150deg, ${color}12, ${C.card})`, border: `1px solid ${color}44`,
-                            borderRadius: 12, padding: 14, cursor: top3.length > 0 ? "pointer" : "default", marginBottom: 8
+                            borderRadius: 20, padding: 14, cursor: top3.length > 0 ? "pointer" : "default", marginBottom: 8
                           }}>
                             <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                              <div style={{ width: 44, height: 44, flexShrink: 0, borderRadius: 12, background: `${color}1c`, border: `1px solid ${color}55`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22 }}>{icon}</div>
+                              <div style={{ width: 44, height: 44, flexShrink: 0, borderRadius: 20, background: `${color}1c`, border: `1px solid ${color}55`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22 }}>{icon}</div>
                               <div style={{ flex: 1, minWidth: 0 }}>
                                 <div style={{ fontSize: 10, color, fontWeight: 700, letterSpacing: 1.5 }}>{title}</div>
                                 <div style={{ fontSize: 15, fontWeight: 700, marginTop: 1 }}>{top3.length > 0 ? top3[0].name : "—"}</div>
@@ -2734,7 +2734,7 @@ export default function PadelTracker() {
                                 <div className="tile-press" onClick={() => setActiveRecord({
                                   icon, title: `${title} — ${yr}`, color,
                                   detail: <Top3 valueColor={color} entries={top3.slice(0, 3).map(e => ({ label: `${e.name} (${e.played} matchs)`, value: valueFmt(e.val) }))} />
-                                })} style={{ display: "flex", alignItems: "center", gap: 10, background: C.surface, border: `1px solid ${C.border}`, borderRadius: 8, padding: "8px 12px", cursor: "pointer", marginBottom: 5 }}>
+                                })} style={{ display: "flex", alignItems: "center", gap: 10, background: C.surface, border: `1px solid ${C.border}`, borderRadius: 16, padding: "8px 12px", cursor: "pointer", marginBottom: 5 }}>
                                   <span style={{ fontSize: 15 }}>{icon}</span>
                                   <span style={{ fontSize: 11, color: C.muted, fontWeight: 700, width: 78, flexShrink: 0 }}>{title.split(" ")[0]}</span>
                                   <span style={{ flex: 1, fontSize: 12, fontWeight: 700, color }}>{top3[0].name}</span>
@@ -2771,7 +2771,7 @@ export default function PadelTracker() {
                             pastKeys.forEach(k => { const w = cfg.data[k][0].id; counts[w] = (counts[w] || 0) + 1; });
                             const board = Object.entries(counts).sort(([, a], [, b]) => b - a);
                             return board.length > 0 ? (
-                              <div style={{ background: `linear-gradient(135deg, ${C.accent}0C, ${C.card})`, border: `1px solid ${C.accent}33`, borderRadius: 10, padding: "10px 14px", display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                              <div style={{ background: `linear-gradient(135deg, ${C.accent}0C, ${C.card})`, border: `1px solid ${C.accent}33`, borderRadius: 16, padding: "10px 14px", display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
                                 <span style={{ fontSize: 10, color: C.muted, fontWeight: 700, letterSpacing: 1 }}>TABLEAU DES TITRES</span>
                                 <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
                                   {board.map(([id, n], i) => (
@@ -2790,7 +2790,7 @@ export default function PadelTracker() {
                             return (
                               <div key={key} className="tile-press"
                                 onClick={() => setActiveRecord({ icon: cfg.icon, title: `${cfg.title} — ${cfg.label(key).toUpperCase()}`, color: C.accent, detail: <Top3 valueColor={C.accent} entries={detailFor(key).slice(0, 3).map(([label, value]) => ({ label, value }))} /> })}
-                                style={{ display: "flex", alignItems: "center", gap: 12, cursor: "pointer", background: `linear-gradient(135deg, ${C.accent}0A, ${C.card})`, border: `1px solid ${C.accent}30`, borderRadius: 10, padding: "11px 14px" }}>
+                                style={{ display: "flex", alignItems: "center", gap: 12, cursor: "pointer", background: `linear-gradient(135deg, ${C.accent}0A, ${C.card})`, border: `1px solid ${C.accent}30`, borderRadius: 16, padding: "11px 14px" }}>
                                 <span style={{ fontSize: 18 }}>{cfg.icon}</span>
                                 <div style={{ flex: 1 }}>
                                   <div style={{ fontSize: 10, color: C.muted, fontWeight: 700, letterSpacing: 1 }}>{cfg.label(key).toUpperCase()}</div>
@@ -2825,10 +2825,10 @@ export default function PadelTracker() {
                   const podium = [...eloStats].sort((a, b) => b.elo - a.elo).slice(0, 3);
                   const past = Object.keys(champBySeason).filter(s => s < nowYear).sort().reverse();
                   const medals = ["🥇", "🥈", "🥉"];
-                  const mc = ["#E9F555", "#9eaebd", "#c07a3a"];
+                  const mc = ["#CCFF00", "#9eaebd", "#c07a3a"];
                   return (
                     <>
-                      <div style={{ background: `linear-gradient(135deg, ${C.accent}14, ${C.card})`, border: `1px solid ${C.accent}55`, borderRadius: 12, padding: 14 }}>
+                      <div style={{ background: `linear-gradient(135deg, ${C.accent}14, ${C.card})`, border: `1px solid ${C.accent}55`, borderRadius: 20, padding: 14 }}>
                         <div style={{ fontSize: 10, color: C.accent, fontWeight: 700, letterSpacing: 1.5 }}>🏆 CHAMPIONNAT {seasonLabel(nowYear)}</div>
                         <div style={{ fontSize: 10, color: C.muted, margin: "2px 0 10px" }}>Classement ELO · titre de champion attribué à la fin de la saison</div>
                         {podium.length === 0 ? (
@@ -2847,9 +2847,9 @@ export default function PadelTracker() {
 
                       <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1.5, color: C.muted, marginTop: 4 }}>CHAMPIONS DES SAISONS PASSÉES</div>
                       {past.length === 0 ? (
-                        <div style={{ fontSize: 12, color: C.muted, background: C.surface, border: `1px solid ${C.border}`, borderRadius: 8, padding: "10px 12px" }}>Aucune saison terminée pour l'instant. Le premier champion sera couronné à la fin de la saison {seasonLabel(nowYear)}.</div>
+                        <div style={{ fontSize: 12, color: C.muted, background: C.surface, border: `1px solid ${C.border}`, borderRadius: 16, padding: "10px 12px" }}>Aucune saison terminée pour l'instant. Le premier champion sera couronné à la fin de la saison {seasonLabel(nowYear)}.</div>
                       ) : past.map(s => (
-                        <div key={s} style={{ display: "flex", alignItems: "center", gap: 12, background: C.surface, border: `1px solid ${C.border}`, borderRadius: 8, padding: "9px 12px" }}>
+                        <div key={s} style={{ display: "flex", alignItems: "center", gap: 12, background: C.surface, border: `1px solid ${C.border}`, borderRadius: 16, padding: "9px 12px" }}>
                           <span style={{ fontSize: 16 }}>👑</span>
                           <span style={{ fontSize: 11, color: C.muted, fontWeight: 700, width: 64, flexShrink: 0 }}>{seasonLabel(s)}</span>
                           <span style={{ flex: 1, fontSize: 13, fontWeight: 700, color: C.accent }}>{champBySeason[s].name}</span>
@@ -2883,7 +2883,7 @@ export default function PadelTracker() {
                     <>
 
                       {/* Historique daté du n°1 */}
-                      <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 10, padding: 14 }}>
+                      <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 16, padding: 14 }}>
                         <div style={{ fontSize: 11, color: C.muted, fontWeight: 600, letterSpacing: 1, marginBottom: 10 }}>HISTORIQUE DU N°1</div>
                         {(() => {
                           const fd = d => new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
@@ -2907,11 +2907,11 @@ export default function PadelTracker() {
 
                       {/* Stats globales du groupe */}
                       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-                        <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 10, padding: 14, textAlign: "center" }}>
+                        <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 16, padding: 14, textAlign: "center" }}>
                           <div style={{ fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, fontSize: 32, color: C.accent, lineHeight: 1 }}>{matches.length}</div>
                           <div style={{ fontSize: 11, color: C.muted, marginTop: 4 }}>matchs depuis le début</div>
                         </div>
-                        <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 10, padding: 14, textAlign: "center" }}>
+                        <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 16, padding: 14, textAlign: "center" }}>
                           {(() => {
                             const lastDate = matches.reduce((max, m) => new Date(m.date) > max ? new Date(m.date) : max, new Date(0));
                             const days = Math.floor((new Date() - lastDate) / (1000 * 60 * 60 * 24));
@@ -2935,9 +2935,9 @@ export default function PadelTracker() {
                         let pct = w.map(x => Math.round((x / tot) * 100));
                         const diff = 100 - pct.reduce((a, b) => a + b, 0);
                         pct[0] += diff;
-                        const colors = ["#E9F555", "#52D17C", "#7FB7FF", "#ff9f6b", "#c79bff"];
+                        const colors = ["#CCFF00", "#52D17C", "#7FB7FF", "#ff9f6b", "#c79bff"];
                         return (
-                          <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 10, padding: 14 }}>
+                          <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 16, padding: 14 }}>
                             <div style={{ fontSize: 11, color: C.muted, fontWeight: 600, letterSpacing: 1 }}>🎯 CHANCES DE FINIR 1ER</div>
                             <div style={{ fontSize: 10, color: C.muted, margin: "2px 0 10px" }}>Les 5 premiers du classement, estimées d'après leur ELO actuel</div>
                             {top.map((s, k) => (
@@ -2970,7 +2970,7 @@ export default function PadelTracker() {
           {tab === "match" && (
             <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
               {players.length < 2 && (
-                <div style={{ background: C.accent + "15", border: `1px solid ${C.accent}44`, borderRadius: 8, padding: 12, fontSize: 13, color: C.accent }}>
+                <div style={{ background: C.accent + "15", border: `1px solid ${C.accent}44`, borderRadius: 16, padding: 12, fontSize: 13, color: C.accent }}>
                   Il faut au moins 2 joueurs. Ajoute-les dans "Joueurs".
                 </div>
               )}
@@ -3005,7 +3005,7 @@ export default function PadelTracker() {
                   </div>
                 );
                 return (
-                  <div style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 8, padding: 12, fontSize: 12 }}>
+                  <div style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 16, padding: 12, fontSize: 12 }}>
                     <div style={{ color: C.muted, fontWeight: 600, letterSpacing: 1, fontSize: 11 }}>PRÉVISION · chance de victoire et ELO en jeu</div>
                     <Line ids={tm(matchForm.a1, matchForm.a2)} avg={avgA} win={winA} loss={lossA} loss21={lossA21} pct={pA} />
                     <Line ids={tm(matchForm.b1, matchForm.b2)} avg={avgB} win={winB} loss={lossB} loss21={lossB21} pct={100 - pA} />
@@ -3016,7 +3016,7 @@ export default function PadelTracker() {
               {sport !== "tennis" && <div style={{ display: "flex", gap: 6 }}>
                 {[["double", "👥 2 vs 2"], ["solo", "🧍 1 vs 1"]].map(([id, label]) => (
                   <button key={id} onClick={() => setMatchForm(f => ({ ...f, mode: id, ...(id === "solo" ? { a2: "", b2: "" } : {}) }))} style={{
-                    flex: 1, padding: "9px 0", borderRadius: 8, fontSize: 12, fontWeight: 700,
+                    flex: 1, padding: "9px 0", borderRadius: 16, fontSize: 12, fontWeight: 700,
                     border: `1px solid ${matchForm.mode === id ? C.accent : C.border}`,
                     background: matchForm.mode === id ? C.accent + "18" : "transparent",
                     color: matchForm.mode === id ? C.accent : C.muted,
@@ -3027,7 +3027,7 @@ export default function PadelTracker() {
                 <div style={{ fontSize: 11, color: C.muted, textAlign: "center" }}>Un match en simple compte pour le classement avec un poids ×1,25.</div>
               )}
 
-              <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 10, padding: 14 }}>
+              <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 16, padding: 14 }}>
                 <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 2, color: C.accent, marginBottom: 10 }}>{soloMode ? "JOUEUR A" : "ÉQUIPE A"}</div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                   {(soloMode ? ["a1"] : ["a1", "a2"]).map(field => (
@@ -3045,7 +3045,7 @@ export default function PadelTracker() {
 
               <div style={{ textAlign: "center", fontFamily: "'Bebas Neue'", fontSize: 22, letterSpacing: 4, color: C.muted }}>VS</div>
 
-              <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 10, padding: 14 }}>
+              <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 16, padding: 14 }}>
                 <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 2, color: C.green, marginBottom: 10 }}>{soloMode ? "JOUEUR B" : "ÉQUIPE B"}</div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                   {(soloMode ? ["b1"] : ["b1", "b2"]).map(field => (
@@ -3061,7 +3061,7 @@ export default function PadelTracker() {
                 </div>
               </div>
 
-              <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 10, padding: 14 }}>
+              <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 16, padding: 14 }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
                   <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 2, color: C.muted }}>SETS</div>
                   {matchForm.sets.length === 1 && <span style={{ fontSize: 10, color: C.accent, background: C.accent + "18", border: `1px solid ${C.accent}44`, borderRadius: 4, padding: "2px 6px", fontWeight: 600 }}>FORMAT 1 SET · ×0.70</span>}
@@ -3090,7 +3090,7 @@ export default function PadelTracker() {
               <input placeholder="Note (optionnel)" value={matchForm.note} onChange={e => setMatchForm(f => ({ ...f, note: e.target.value }))} />
 
               <button onClick={submitMatch}
-                style={{ background: C.accent, color: "#080E0A", padding: "14px", fontSize: 15, fontWeight: 700, letterSpacing: 1, borderRadius: 8 }}>
+                style={{ background: C.accent, color: "#080E0A", padding: "14px", fontSize: 15, fontWeight: 700, letterSpacing: 1, borderRadius: 16 }}>
                 ENREGISTRER LE MATCH
               </button>
             </div>
@@ -3139,7 +3139,7 @@ export default function PadelTracker() {
                     const idA = tm(m.a1, m.a2)[0], idB = tm(m.b1, m.b2)[0];
                     const editing = editMatchId === m.id && editForm;
                     return (
-                      <div key={m.id} style={{ background: C.card, border: `1px solid ${editing ? C.accent : C.border}`, borderRadius: 10, padding: 14 }}>
+                      <div key={m.id} style={{ background: C.card, border: `1px solid ${editing ? C.accent : C.border}`, borderRadius: 16, padding: 14 }}>
                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
                           <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
                             <span style={{ fontSize: 11, color: C.muted }}>{new Date(m.date).toLocaleDateString("fr-FR", { day: "2-digit", month: "short" })}</span>
@@ -3232,7 +3232,7 @@ export default function PadelTracker() {
                 <div style={{ display: "flex", gap: 8 }}>
                   <input placeholder="Nom du joueur" value={newPlayer} onChange={e => setNewPlayer(e.target.value)} onKeyDown={e => e.key === "Enter" && addPlayer()} />
                   {sport === "tennis" && (
-                    <select value={newRank} onChange={e => setNewRank(e.target.value)} style={{ background: C.surface, color: C.text, border: `1px solid ${C.border}`, borderRadius: 8, padding: "0 6px" }}>
+                    <select value={newRank} onChange={e => setNewRank(e.target.value)} style={{ background: C.surface, color: C.text, border: `1px solid ${C.border}`, borderRadius: 16, padding: "0 6px" }}>
                       {TENNIS_RANKS.map(r => <option key={r} value={r}>{r}</option>)}
                     </select>
                   )}
@@ -3246,7 +3246,7 @@ export default function PadelTracker() {
                   const editing = editNameId === p.id;
                   const ini = (() => { const w = p.name.trim().split(/\s+/); return ((w[0]?.[0] || "") + (w.length > 1 ? w[w.length - 1][0] : "")).toUpperCase(); })();
                   return (
-                    <div key={p.id} style={{ display: "flex", alignItems: "center", background: C.card, border: `1px solid ${C.border}`, borderRadius: 8, padding: "10px 14px", gap: 10 }}>
+                    <div key={p.id} style={{ display: "flex", alignItems: "center", background: C.card, border: `1px solid ${C.border}`, borderRadius: 16, padding: "10px 14px", gap: 10 }}>
                       {editing ? (
                         <>
                           <input value={editNameVal} onChange={e => setEditNameVal(e.target.value)}
@@ -3284,7 +3284,7 @@ export default function PadelTracker() {
               </div>
 
               {/* ── Carte admin ── */}
-              <div style={{ background: C.card, border: `1px solid ${isAdmin ? C.green + "66" : C.border}`, borderRadius: 10, padding: 14 }}>
+              <div style={{ background: C.card, border: `1px solid ${isAdmin ? C.green + "66" : C.border}`, borderRadius: 16, padding: 14 }}>
                 {isAdmin ? (
                   <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
                     <div>
@@ -3318,40 +3318,25 @@ export default function PadelTracker() {
         </div>
       </div>
 
-      {/* ── Barre d'onglets en bas ── */}
-      <div style={{
-        position: "fixed", bottom: 0, left: 0, right: 0, zIndex: 90,
-        background: C.surface, borderTop: `1px solid ${C.border}`,
-        display: "flex", padding: "6px 4px calc(8px + env(safe-area-inset-bottom))",
-        maxWidth: 640, margin: "0 auto",
-      }}>
-        {mainTabs.map(t => (
-          <button key={t.id} onClick={() => { setTab(t.id); setMoreOpen(false); }} style={{
-            flex: 1, background: "transparent", display: "flex", flexDirection: "column",
-            alignItems: "center", gap: 3, padding: "4px 0",
-            color: tab === t.id ? C.accent : C.muted,
-          }}>
-            <span style={{
-              fontSize: 19,
-              filter: tab === t.id ? "none" : "grayscale(60%) opacity(.75)",
-              transform: tab === t.id ? "scale(1.15)" : "none",
-              transition: "transform .15s",
-            }}>{t.icon}</span>
-            <span style={{ fontSize: 9, fontWeight: 700 }}>{t.label}</span>
-            <span style={{ width: 4, height: 4, borderRadius: "50%", background: tab === t.id ? C.accent : "transparent" }} />
-          </button>
-        ))}
-        <button onClick={() => setMoreOpen(v => !v)} style={{
-          flex: 1, background: "transparent", display: "flex", flexDirection: "column",
-          alignItems: "center", gap: 3, padding: "4px 0",
-          color: isMoreTab || moreOpen ? C.accent : C.muted,
+      {/* ── Barre d'onglets en bas (pilule flottante) ── */}
+      <div style={{ position: "fixed", bottom: "calc(12px + env(safe-area-inset-bottom))", left: 0, right: 0, zIndex: 96, padding: "0 14px", pointerEvents: "none" }}>
+        <div style={{
+          pointerEvents: "auto", background: "#18181B", border: "1px solid #27272A", borderRadius: 32,
+          display: "flex", padding: 5, gap: 2, maxWidth: 560, margin: "0 auto", boxShadow: "0 8px 30px #000a",
         }}>
-          <span style={{ fontSize: 19, transform: isMoreTab || moreOpen ? "scale(1.15)" : "none", transition: "transform .15s" }}>
-            {isMoreTab ? moreTabs.find(t => t.id === tab)?.icon : "⊞"}
-          </span>
-          <span style={{ fontSize: 9, fontWeight: 700 }}>Plus</span>
-          <span style={{ width: 4, height: 4, borderRadius: "50%", background: isMoreTab || moreOpen ? C.accent : "transparent" }} />
-        </button>
+          {[...mainTabs.map(t => ({ id: t.id, icon: t.icon, label: t.label, on: tab === t.id, go: () => { setTab(t.id); setMoreOpen(false); } })),
+            { id: "more", icon: isMoreTab ? moreTabs.find(t => t.id === tab)?.icon : "⊞", label: "Plus", on: isMoreTab || moreOpen, go: () => setMoreOpen(v => !v) }
+          ].map(t => (
+            <button key={t.id} onClick={t.go} style={{
+              flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 2,
+              padding: "7px 0", borderRadius: 26, minWidth: 0,
+              background: t.on ? C.accent : "transparent", color: t.on ? "#000" : "#a1a1aa", transition: "background .15s",
+            }}>
+              <span style={{ fontSize: 18, filter: t.on ? "none" : "grayscale(60%) opacity(.8)" }}>{t.icon}</span>
+              <span style={{ fontSize: 9, fontWeight: 800 }}>{t.label}</span>
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* ── Menu "Plus" ── */}
@@ -3360,8 +3345,8 @@ export default function PadelTracker() {
           <div className="sheet-up" style={{
             position: "absolute", bottom: 0, left: 0, right: 0,
             maxWidth: 640, margin: "0 auto",
-            background: C.card, border: `1px solid ${C.border}`, borderRadius: "16px 16px 0 0",
-            padding: "16px 16px calc(90px + env(safe-area-inset-bottom))",
+            background: C.card, border: `1px solid ${C.border}`, borderRadius: "24px 24px 0 0",
+            padding: "16px 16px calc(100px + env(safe-area-inset-bottom))",
           }} onClick={e => e.stopPropagation()}>
             <div style={{ fontSize: 11, color: C.muted, fontWeight: 700, letterSpacing: 2, marginBottom: 12 }}>PLUS D'ONGLETS</div>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
@@ -3369,7 +3354,7 @@ export default function PadelTracker() {
                 <button key={t.id} onClick={() => { setTab(t.id); setMoreOpen(false); }} className="tile-press" style={{
                   background: tab === t.id ? C.accent + "18" : C.surface,
                   border: `1px solid ${tab === t.id ? C.accent : C.border}`,
-                  borderRadius: 10, padding: "14px 10px",
+                  borderRadius: 16, padding: "14px 10px",
                   display: "flex", flexDirection: "column", alignItems: "center", gap: 6,
                   color: tab === t.id ? C.accent : C.text,
                 }}>
