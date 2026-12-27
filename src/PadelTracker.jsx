@@ -1608,174 +1608,126 @@ export default function PadelTracker() {
           {/* ── CLASSEMENT ELO ── */}
           {/* ── ACCUEIL ── */}
           {tab === "accueil" && (() => {
-            const qualified = eloStats.filter(p => p.played >= MIN_MATCHES);
             const reigns = eloStats.reigns || [];
             const champ = reigns.length > 0 ? reigns[reigns.length - 1] : null;
             const champStats = champ ? eloStats.find(p => p.id === champ.id) : null;
             const pNameA = id => players.find(p => p.id === id)?.name || "?";
+            const now = new Date();
+            const surname = n => {
+              const w = (n || "").split(" ");
+              const up = w.filter(x => x === x.toUpperCase() && /[A-ZÀ-Ý]/.test(x));
+              const s = up.length ? up.join(" ") : w[w.length - 1];
+              return s.toLowerCase().replace(/(^|[\s-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
+            };
+            const ranked = [...eloStats].sort((a, b) => b.elo - a.elo);
+            const lead = ranked.length > 1 ? ranked[0].elo - ranked[1].elo : 0;
+            const playedCount = eloStats.filter(p => p.played > 0).length;
+            const daysLeftS = Math.max(0, Math.ceil((seasonEndDate - now) / 86400000));
 
-            // Jours depuis le dernier match
-            const lastDate = matches.length > 0 ? matches.reduce((max, m) => new Date(m.date) > max ? new Date(m.date) : max, new Date(0)) : null;
-            const days = lastDate ? Math.floor((new Date() - lastDate) / 86400000) : null;
-            const daysColor = days === null ? C.muted : days <= 7 ? C.green : days <= 21 ? C.accent : C.red;
+            // Course au titre (top 3)
+            const probs = simulateTitle(ranked, now, seasonEndDate) || {};
+            const titleTop = ranked.map(s => ({ id: s.id, name: s.name, p: probs[s.id] || 0 })).sort((a, b) => b.p - a.p).slice(0, 3);
+            const pctOf = p => p > 0 && p < 0.01 ? "<1%" : `${Math.round(p * 100)}%`;
+            const titleCols = ["#CCFF00", "#52D17C", "#7FB7FF"];
 
-            // ── Stats du jour (pool + rotation quotidienne) ──
-            const q3 = qualified;
-            const gamePctA = p => (p.gamesW + p.gamesL) > 0 ? p.gamesW / (p.gamesW + p.gamesL) : 0;
-            const pool = [];
-
-            if (q3.length > 0) {
-              const mp = [...eloStats].filter(p => p.played > 0).sort((a, b) => b.played - a.played);
-              pool.push({ icon: "🎾", title: "+ de matchs joués", holder: mp[0].name, value: `${mp[0].played}`, color: C.accent,
-                top3: mp.slice(0, 3).map(p => [p.name, `${p.played} matchs`]) });
-              const gp = [...q3].sort((a, b) => gamePctA(b) - gamePctA(a));
-              pool.push({ icon: "⚔️", title: "Meilleur % de jeux gagnés", holder: gp[0].name, value: `${Math.round(gamePctA(gp[0]) * 100)}%`, color: C.green,
-                top3: gp.slice(0, 3).map(p => [`${p.name} (${p.gamesW}G/${p.gamesL}P)`, `${Math.round(gamePctA(p) * 100)}%`]) });
-            }
-            {
-              const ex = tennisExtras(players, matches);
-              const q3ids = new Set(q3.map(p => p.id));
-              const rank = (obj) => q3.filter(p => obj[p.id] > 0).sort((a, b) => obj[b.id] - obj[a.id]);
-              const rT = rank(ex.third), rS = rank(ex.seven), rW = rank(ex.best);
-              if (rW[0] && ex.best[rW[0].id] >= 2) pool.push({ icon: "⚡", title: "Série de victoires", holder: rW[0].name, value: `${ex.best[rW[0].id]}`, color: C.green,
-                top3: rW.slice(0, 3).map(p => [p.name, `${ex.best[p.id]} victoires`]) });
-              if (rT[0]) pool.push({ icon: "🔥", title: "3es sets remportés", holder: rT[0].name, value: `${ex.third[rT[0].id]}`, color: C.accent,
-                top3: rT.slice(0, 3).map(p => [p.name, `${ex.third[p.id]} matchs décisifs`]) });
-              if (rS[0]) pool.push({ icon: "7️⃣", title: "Sets gagnés au 7e jeu", holder: rS[0].name, value: `${ex.seven[rS[0].id]}`, color: C.blue,
-                top3: rS.slice(0, 3).map(p => [p.name, `${ex.seven[p.id]}`]) });
-              const dl = d => `${pNameA(d.x)} vs ${pNameA(d.y)}`;
-              const ds = d => `${d.wx}-${d.wy}`;
-              const duels = ex.duels.filter(d => q3ids.has(d.x) && q3ids.has(d.y));
-              const rv = [...duels].sort((a, b) => b.n - a.n || Math.abs(a.wx - a.wy) - Math.abs(b.wx - b.wy));
-              if (rv[0]) pool.push({ icon: "⚔️", title: "Rivalité n°1", holder: dl(rv[0]), value: `${rv[0].n} matchs`, color: C.accent,
-                top3: rv.slice(0, 3).map(d => [dl(d), `${d.n} matchs · ${ds(d)}`]) });
-              const cl = duels.filter(d => d.n >= 3).sort((a, b) => Math.abs(a.wx - a.wy) - Math.abs(b.wx - b.wy) || b.n - a.n);
-              if (cl[0]) pool.push({ icon: "🤝", title: "Duel le + serré", holder: dl(cl[0]), value: ds(cl[0]), color: C.green,
-                top3: cl.slice(0, 3).map(d => [`${dl(d)} (${d.n} matchs)`, ds(d)]) });
-            }
-
-            const dayIndex = Math.floor(Date.now() / 86400000);
-            const picks = pool.length >= 2
-              ? [pool[dayIndex % pool.length], pool[(dayIndex + Math.floor(pool.length / 2)) % pool.length]]
-              : pool;
+            // Joueur du mois (top 3)
+            const monthKey = periodKeyOf(now);
+            const monthRows = [...((computePeriods(players, matches).monthly || {})[monthKey] || [])].sort((a, b) => b.score - a.score).slice(0, 3);
+            const daysLeftM = Math.max(0, Math.ceil((periodEnd(monthKey) - now) / 86400000));
 
             if (matches.length === 0) return (
               <p style={{ color: C.muted, fontSize: 13, textAlign: "center", marginTop: 40 }}>Pas encore de matchs — la ligue démarre bientôt !</p>
             );
 
+            const miniCard = (title, sub, rows, linkTxt, onClick) => (
+              <div className="tile-press" onClick={onClick} style={{ flex: 1, minWidth: 0, background: C.card, border: `1px solid ${C.border}`, borderRadius: 20, padding: 12, cursor: "pointer" }}>
+                <div style={{ fontSize: 9, color: C.accent, fontWeight: 700, letterSpacing: 1.5 }}>{title}</div>
+                <div style={{ fontSize: 9, color: C.muted, margin: "2px 0 6px" }}>{sub}</div>
+                {rows}
+                <div style={{ fontSize: 10, color: C.muted, textAlign: "right", marginTop: 6 }}>{linkTxt} ›</div>
+              </div>
+            );
+            const miniRow = (k, name, val, col) => (
+              <div key={k} style={{ display: "flex", alignItems: "center", gap: 5, padding: "6px 0", borderTop: `1px solid ${C.border}`, fontSize: 12 }}>
+                <span style={{ width: 16, fontSize: 12 }}>{k}</span>
+                <span style={{ flex: 1, minWidth: 0, fontWeight: 700, overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis" }}>{name}</span>
+                <b style={{ color: col, fontSize: 14, fontFamily: "'Rajdhani', sans-serif" }}>{val}</b>
+              </div>
+            );
+            const tile = (big, label, col) => (
+              <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 16, padding: "12px 8px", textAlign: "center" }}>
+                <div style={{ fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, fontSize: 24, color: col || C.accent, lineHeight: 1 }}>{big}</div>
+                <div style={{ fontSize: 9, color: C.muted, marginTop: 4, lineHeight: 1.3 }}>{label}</div>
+              </div>
+            );
+
+            // 3 derniers matchs
+            const lastThree = [...matches].map((m, i) => ({ ...m, _idx: i }))
+              .sort((a, b) => new Date(b.date) - new Date(a.date) || b._idx - a._idx).slice(0, 3);
+
             return (
-              <div style={{ display: "flex", flexDirection: "column", gap: 0 }}>
-                {/* Hero TOP 1 */}
+              <div style={{ display: "flex", flexDirection: "column", gap: 0, paddingBottom: 96 }}>
+                {/* Hero champion provisoire */}
                 {champStats && (
-                  <div style={{ textAlign: "center", padding: "20px 0 18px" }}>
-                    <div style={{ fontSize: 40, marginBottom: 4 }}>👑</div>
-                    <div style={{ fontSize: 10, letterSpacing: 4, color: C.muted, fontWeight: 700, marginBottom: 6 }}>TOP 1 ACTUEL</div>
-                    <div style={{ fontFamily: "'Bebas Neue'", fontSize: 42, letterSpacing: 3, color: C.accent, lineHeight: 1 }}>{champStats.name.toUpperCase()}</div>
-                    {(() => { const rk = players.find(x => x.id === champStats.id)?.tennisRank; return rk ? <div style={{ display: "inline-block", marginTop: 6, fontSize: 12, fontWeight: 700, color: C.accent, border: `1px solid ${C.accent}66`, borderRadius: 6, padding: "1px 8px" }}>{rk}</div> : null; })()}
-                    {champStats.played > 0 ? (
-                      <>
-                        <div style={{ fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, fontSize: 24, color: C.text, marginTop: 6 }}>
-                          <CountUp target={champStats.elo} /> <span style={{ fontSize: 12, color: C.muted, fontWeight: 600 }}>ELO</span>
-                        </div>
-                        <div style={{ fontSize: 12, color: C.textSub, marginTop: 4 }}>
-                          N° 1 {champ.date ? `depuis le ${new Date(champ.date).toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}` : "actuel"} · {Math.round(champStats.wins / champStats.played * 100)}% de victoires
-                        </div>
-                      </>
-                    ) : (
-                      <div style={{ fontSize: 12, color: C.textSub, marginTop: 8 }}>Classement de départ FFT · pas encore de match joué</div>
-                    )}
+                  <div style={{ textAlign: "center", padding: "16px 0 16px" }}>
+                    <div style={{ fontSize: 10, letterSpacing: 3, color: C.muted, fontWeight: 700, marginBottom: 6 }}>👑 CHAMPION PROVISOIRE · {seasonLabel(currentSeason)}</div>
+                    <div style={{ fontFamily: "'Bebas Neue'", fontSize: 32, letterSpacing: 2, color: C.accent, lineHeight: 1.05 }}>{champStats.name.toUpperCase()}</div>
+                    {(() => { const rk = players.find(x => x.id === champStats.id)?.tennisRank; return rk ? <div style={{ display: "inline-block", marginTop: 6, fontSize: 12, fontWeight: 700, color: C.accent, border: `1px solid ${C.accent}66`, borderRadius: 8, padding: "1px 8px" }}>{rk}</div> : null; })()}
+                    <div style={{ fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, fontSize: 30, color: C.text, marginTop: 6 }}>
+                      <CountUp target={champStats.elo} /> <span style={{ fontSize: 12, color: C.muted, fontWeight: 600 }}>ELO</span>
+                    </div>
+                    <div style={{ fontSize: 12, color: C.textSub, marginTop: 4 }}>
+                      N° 1 {champ.date ? `depuis le ${new Date(champ.date).toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}` : "actuel"}{lead > 0 ? <> · <b style={{ color: C.text }}>+{lead} pts</b> d'avance</> : ""}
+                    </div>
                   </div>
                 )}
 
                 {/* Compteurs */}
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 10, marginBottom: 16 }}>
-                  <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 16, padding: "12px 8px", textAlign: "center" }}>
-                    <div style={{ fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, fontSize: 24, color: C.accent, lineHeight: 1 }}>{matches.length}</div>
-                    <div style={{ fontSize: 9, color: C.muted, marginTop: 4, lineHeight: 1.3 }}>matchs joués</div>
-                  </div>
-                  <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 16, padding: "12px 8px", textAlign: "center" }}>
-                    <div style={{ fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, fontSize: 24, color: daysColor, lineHeight: 1 }}>{days !== null ? `${days}j` : "—"}</div>
-                    <div style={{ fontSize: 9, color: C.muted, marginTop: 4, lineHeight: 1.3 }}>depuis le dernier match</div>
-                  </div>
-                  <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 16, padding: "12px 8px", textAlign: "center" }}>
-                    <div style={{ fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, fontSize: 24, color: C.accent, lineHeight: 1 }}>{qualified.length}</div>
-                    <div style={{ fontSize: 9, color: C.muted, marginTop: 4, lineHeight: 1.3 }}>joueurs classés</div>
-                  </div>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 10, marginBottom: 12 }}>
+                  {tile(matches.length, "matchs joués")}
+                  {tile(<>{playedCount}<span style={{ fontSize: 13, color: C.muted }}>/{eloStats.length}</span></>, "joueurs ont joué")}
+                  {tile(daysLeftS, "jours avant la fin de saison")}
                 </div>
 
-                {/* Dernier match */}
-                {(() => {
-                  const sortedM = [...matches].map((m, i) => ({ ...m, _idx: i })).sort((a, b) => new Date(a.date) - new Date(b.date) || a._idx - b._idx);
-                  const lm = sortedM[sortedM.length - 1];
-                  if (!lm) return null;
-                  const aS = lm.sets.filter(s => s.a > s.b).length;
-                  const bS = lm.sets.filter(s => s.b > s.a).length;
-                  const aWin = aS > bS;
-                  const winners = aWin ? tm(lm.a1, lm.a2) : tm(lm.b1, lm.b2);
-                  const losers = aWin ? tm(lm.b1, lm.b2) : tm(lm.a1, lm.a2);
-                  const setsTxt = lm.sets.map(s => aWin ? `${s.a}-${s.b}` : `${s.b}-${s.a}`).join(" · ");
-                  const dateTxt = new Date(lm.date).toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
-                  return (
-                    <div style={{ background: C.card, border: `1px solid ${C.accent}44`, borderRadius: 16, padding: 14, marginBottom: 16 }}>
-                      <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
-                        <span style={{ fontSize: 10, letterSpacing: 2, color: C.accent, fontWeight: 700 }}>🎾 DERNIER MATCH</span>
-                        <span style={{ fontSize: 10, color: C.muted }}>{dateTxt}</span>
-                      </div>
-                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
+                {/* Course au titre + Joueur du mois */}
+                <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
+                  {miniCard("🎯 COURSE AU TITRE", "Chances de finir 1er",
+                    titleTop.map((t, i) => miniRow(String(i + 1), surname(t.name), pctOf(t.p), titleCols[i])),
+                    "Champion", () => { setPalmaresView("regnes"); setTab("reigns"); })}
+                  {miniCard("🏆 JOUEUR DU MOIS", `${daysLeftM} jour${daysLeftM > 1 ? "s" : ""} restant${daysLeftM > 1 ? "s" : ""}`,
+                    monthRows.length > 0
+                      ? monthRows.map((r, i) => miniRow(["🥇", "🥈", "🥉"][i], surname(pNameA(r.id)), `${r.score > 0 ? "+" : ""}${Math.round(r.score)}`, i === 0 ? C.accent : i === 1 ? C.text : C.muted))
+                      : <div style={{ fontSize: 10, color: C.muted, borderTop: `1px solid ${C.border}`, paddingTop: 8 }}>Pas encore de classement : il faut 2 matchs dans le mois.</div>,
+                    "Palmarès", () => { setPalmaresView("mois"); setTitrePeriod("mois"); setTab("reigns"); })}
+                </div>
+
+                {/* 3 derniers matchs */}
+                <div style={{ background: C.card, border: `1px solid ${C.accent}44`, borderRadius: 20, padding: 14, marginBottom: 16 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 4 }}>
+                    <span style={{ fontSize: 10, letterSpacing: 2, color: C.accent, fontWeight: 700 }}>🎾 DERNIERS MATCHS</span>
+                    <span className="tile-press" onClick={() => setTab("history")} style={{ fontSize: 10, color: C.muted, cursor: "pointer" }}>Tout voir ›</span>
+                  </div>
+                  {lastThree.map(lm => {
+                    const aS = lm.sets.filter(s => s.a > s.b).length;
+                    const bS = lm.sets.filter(s => s.b > s.a).length;
+                    const aWin = aS > bS;
+                    const winners = aWin ? tm(lm.a1, lm.a2) : tm(lm.b1, lm.b2);
+                    const losers = aWin ? tm(lm.b1, lm.b2) : tm(lm.a1, lm.a2);
+                    const setsTxt = lm.sets.map(s => aWin ? `${s.a}-${s.b}` : `${s.b}-${s.a}`).join(" · ");
+                    const d = new Date(lm.date).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" });
+                    const dateTxt = d.charAt(0).toUpperCase() + d.slice(1);
+                    return (
+                      <div key={lm.id || lm._idx} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, padding: "9px 0", borderTop: `1px solid ${C.border}` }}>
                         <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ fontSize: 13, fontWeight: 700, color: C.green }}>
-                            {teamLbl(pNameA, winners)} <span style={{ fontSize: 11 }}>✓</span>
-                          </div>
-                          <div style={{ fontSize: 12, color: C.muted, marginTop: 3 }}>
-                            {teamLbl(pNameA, losers)}
-                          </div>
+                          <div style={{ fontSize: 10, color: C.muted }}>{dateTxt}</div>
+                          <div style={{ fontSize: 13, fontWeight: 700, color: C.green }}>{teamLbl(pNameA, winners)} <span style={{ fontSize: 11 }}>✓</span></div>
+                          <div style={{ fontSize: 12, color: C.muted, marginTop: 1 }}>{teamLbl(pNameA, losers)}</div>
                         </div>
-                        <div style={{ fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, fontSize: 18, color: C.text, flexShrink: 0, textAlign: "right" }}>
-                          {setsTxt}
-                        </div>
+                        <div style={{ fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, fontSize: 17, color: C.text, flexShrink: 0, textAlign: "right" }}>{setsTxt}</div>
                       </div>
-                    </div>
-                  );
-                })()}
-
-                {/* Stats du jour */}
-                {picks.length > 0 && (
-                  <div style={{ marginBottom: 16 }}>
-                    <div style={{ fontSize: 10, letterSpacing: 2, color: C.muted, fontWeight: 700, marginBottom: 8 }}>📊 STATS DU JOUR</div>
-                    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-                      {picks.map((r, i) => (
-                        <div key={i} className="tile-press" onClick={() => setActiveRecord(r)} style={{
-                          background: `linear-gradient(160deg, ${r.color}10, ${C.card} 60%)`,
-                          border: `1px solid ${r.color}33`, borderRadius: 20,
-                          padding: "14px 12px", textAlign: "center", cursor: "pointer"
-                        }}>
-                          <div style={{ fontSize: 24 }}>{r.icon}</div>
-                          <div style={{ fontSize: 9, color: C.muted, fontWeight: 700, letterSpacing: 0.8, textTransform: "uppercase", marginTop: 4 }}>{r.title}</div>
-                          <div style={{ fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, fontSize: 20, color: r.color, marginTop: 2 }}>{r.value}</div>
-                          <div style={{ fontSize: 11, fontWeight: 600, color: C.text, marginTop: 2 }}>{r.holder}</div>
-                        </div>
-                      ))}
-                    </div>
-                    <div style={{ fontSize: 9, color: C.muted, textAlign: "center", marginTop: 6 }}>Changent chaque jour · appuie pour le top 3</div>
-                  </div>
-                )}
-
-                {/* Podium */}
-                {qualified.length >= 3 && (
-                  <div style={{ marginBottom: 16 }}>
-                    <div style={{ fontSize: 10, letterSpacing: 2, color: C.muted, fontWeight: 700, marginBottom: 8 }}>LE PODIUM</div>
-                    {qualified.slice(0, 3).map((p, i) => {
-                      const pc = ["#CCFF00", "#9eaebd", "#c07a3a"][i];
-                      return (
-                        <div key={p.id} className="tile-press" onClick={() => setSelectedPlayer(p)} style={{ display: "flex", alignItems: "center", gap: 10, background: `linear-gradient(135deg, ${pc}10, ${C.card})`, border: `1px solid ${pc}44`, borderRadius: 16, padding: "10px 12px", marginBottom: 6, cursor: "pointer" }}>
-                          <span style={{ width: 24, height: 24, borderRadius: "50%", background: pc, color: "#080E0A", fontSize: 12, fontWeight: 700, display: "inline-flex", alignItems: "center", justifyContent: "center" }}>{i + 1}</span>
-                          <span style={{ flex: 1, fontSize: 13, fontWeight: 600 }}>{p.name}</span>
-                          <span style={{ fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, fontSize: 18, color: pc }}>{p.elo}</span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
+                    );
+                  })}
+                </div>
 
                 {/* CTA */}
                 <div style={{ display: "flex", gap: 10 }}>
@@ -1786,29 +1738,6 @@ export default function PadelTracker() {
                     + NOUVEAU MATCH
                   </button>
                 </div>
-
-                {/* Modal top 3 stat du jour */}
-                {activeRecord && activeRecord.top3 && (
-                  <div style={{ position: "fixed", inset: 0, background: "#000a", zIndex: 200, display: "flex", alignItems: "center", justifyContent: "center", padding: "14px 10px calc(100px + env(safe-area-inset-bottom))" }} onClick={() => setActiveRecord(null)}>
-                    <div className="slide-up" style={{ width: "100%", background: C.card, border: `1px solid ${C.border}`, borderRadius: 16, padding: 20, maxHeight: "calc(100dvh - 150px)", overflowY: "auto" }} onClick={e => e.stopPropagation()}>
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
-                        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                          <span style={{ fontSize: 24 }}>{activeRecord.icon}</span>
-                          <span style={{ fontFamily: "'Bebas Neue'", fontSize: 18, letterSpacing: 2, color: activeRecord.color }}>{activeRecord.title}</span>
-                        </div>
-                        <button onClick={() => setActiveRecord(null)} style={{ background: C.border, color: C.muted, padding: "4px 10px", fontSize: 13 }}>✕</button>
-                      </div>
-                      <div style={{ fontSize: 11, color: C.muted, fontWeight: 600, letterSpacing: 1, marginBottom: 10 }}>CLASSEMENT</div>
-                      {activeRecord.top3.map(([label, value], i) => (
-                        <div key={i} style={{ display: "flex", alignItems: "center", gap: 10, background: C.surface, border: `1px solid ${i === 0 ? C.accent + "55" : C.border}`, borderRadius: 16, padding: "10px 12px", marginBottom: 8 }}>
-                          <span style={{ fontSize: 20 }}>{["🥇", "🥈", "🥉"][i]}</span>
-                          <span style={{ flex: 1, fontSize: 13, fontWeight: i === 0 ? 700 : 500, color: C.text }}>{label}</span>
-                          <span style={{ fontSize: 13, fontWeight: 700, color: activeRecord.color }}>{value}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
               </div>
             );
           })()}
