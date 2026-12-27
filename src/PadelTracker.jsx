@@ -1279,22 +1279,22 @@ export default function PadelTracker() {
   const seasonEnd = data.seasonEnd || DEFAULT_SEASON_END;
   const seasonEndDate = new Date(`${seasonEnd}T23:59:59`);
   const currentSeason = seasonOfDate(new Date());
-  const seasonList = [...new Set([currentSeason, ...(data.matches || []).map(m => seasonOfDate(m.date))])].sort().reverse();
+  const seasonList = [...new Set([currentSeason, ...(data.matches || []).filter(m => matchSport(m) === "tennis").map(m => seasonOfDate(m.date))])].sort().reverse();
   const shownSeason = viewSeason === "all" || (viewSeason && seasonList.includes(viewSeason)) ? viewSeason : currentSeason;
   const renderPills = withAll => {
     const sel = withAll ? shownSeason : (shownSeason === "all" ? currentSeason : shownSeason);
-    const pill = (key, label) => (
-      <button key={key} onClick={() => setViewSeason(key)} className="tile-press"
-        style={{ background: sel === key ? C.accent : C.card, color: sel === key ? "#09090B" : C.muted,
-          border: `1px solid ${sel === key ? C.accent : C.border}`, borderRadius: 20, padding: "5px 12px", fontSize: 12, fontWeight: 700 }}>
-        {label}
-      </button>
-    );
     return (
-      <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
-        <span style={{ fontSize: 10, color: C.muted, fontWeight: 700, letterSpacing: 1.5, marginRight: 2 }}>SAISON</span>
-        {withAll && pill("all", "Toutes")}
-        {seasonList.map(s => pill(s, `${seasonLabel(s)}${s === currentSeason ? " ●" : ""}`))}
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+        <span style={{ fontSize: 10, color: C.muted, fontWeight: 700, letterSpacing: 1.5 }}>SAISON</span>
+        <div style={{ position: "relative", display: "inline-block" }}>
+          <select value={sel} onChange={e => setViewSeason(e.target.value)}
+            style={{ appearance: "none", WebkitAppearance: "none", background: C.card, color: C.accent, border: `1px solid ${C.accent}66`,
+              borderRadius: 20, padding: "6px 30px 6px 14px", fontSize: 13, fontWeight: 700, width: "auto", margin: 0 }}>
+            {seasonList.map(s => <option key={s} value={s}>{seasonLabel(s)}{s === currentSeason ? " ● en cours" : ""}</option>)}
+            {withAll && <option value="all">Toutes les saisons</option>}
+          </select>
+          <span style={{ position: "absolute", right: 12, top: "50%", transform: "translateY(-50%)", fontSize: 10, color: C.accent, pointerEvents: "none" }}>▼</span>
+        </div>
         {!withAll && sel !== currentSeason && (
           <span style={{ fontSize: 10, color: C.muted, width: "100%" }}>L'affichage détaillé des saisons passées arrive avec la fin de la 1re saison.</span>
         )}
