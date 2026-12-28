@@ -106,6 +106,20 @@ async function loadChallenges() {
   } catch { return []; }
 }
 const SITE_URL = "https://folelli-league.vercel.app";
+// Texte d'un score ; le super tie-break s'affiche entre crochets. flip = vue du joueur B
+const setsText = (m, flip = false, sep = " · ") => m.sets.map((s, i) => {
+  const t = flip ? `${s.b}-${s.a}` : `${s.a}-${s.b}`;
+  return m.superTieBreak && i === m.sets.length - 1 ? `[${t}]` : t;
+}).join(sep);
+// Vérifie un score avec super tie-break : 1 set partout, puis jeu décisif d'au moins 10 points (2 d'écart)
+const stbError = (sets) => {
+  if (sets.length !== 3) return "Super tie-break : 2 sets puis le jeu décisif.";
+  const a1 = sets[0].a > sets[0].b, a2 = sets[1].a > sets[1].b;
+  if (a1 === a2) return "Super tie-break : il faut 1 set partout avant le jeu décisif.";
+  const hi = Math.max(sets[2].a, sets[2].b), lo = Math.min(sets[2].a, sets[2].b);
+  if (hi < 10 || hi - lo < 2) return "Super tie-break : 10 points minimum et 2 points d'écart (ex : 10-7).";
+  return null;
+};
 const DEFI_DAYS = 14;
 const normPhone = raw => {
   let s = (raw || "").replace(/[^\d+]/g, "");
@@ -260,7 +274,7 @@ const TENNIS_RANKS = ["NC","40","30/5","30/4","30/3","30/2","30/1","30","15/5","
 const tennisStartElo = rank => { const i = TENNIS_RANKS.indexOf(rank); return i < 0 ? 820 : 820 + 30 * i; }; // 30 pts par échelon, 30/1 = 1000 (tennis uniquement)
 
 // Coefficient de format : le gagnant garde ×1 (2-0 ou 2-1), le perdant perd ×1 sur un 2-0 et moins sur un 2-1 (×0.85)
-const fmtMult = (m, total, won) => (m.superTieBreak || total === 1) ? 0.70 : (won ? 1.0 : (total === 2 ? 1.0 : 0.85));
+const fmtMult = (m, total, won) => total === 1 ? 0.70 : (won ? 1.0 : (total === 2 ? 1.0 : 0.85)); // super tie-break (compté comme 3e set) : victoire x1, défaite x0,85
 
 function computeElo(players, matches) {
   const ratings = {};
@@ -276,7 +290,7 @@ function computeElo(players, matches) {
     const aSets = m.sets.filter(s => s.a > s.b).length;
     const bSets = m.sets.filter(s => s.b > s.a).length;
     const aWin = aSets > bSets;
-    // 1-0 → ×0.70 | 2-0 → ×1.0 | 2-1 → ×0.85 | 1-1 STB → ×0.70
+    // 1 set → ×0.70 | 2-0 → ×1.0 | 2-1 (ou 1-1 + super tie-break) → gagnant ×1.0, perdant ×0.85
     const totalSetsPlayed = aSets + bSets;
     const kMultOf = won => fmtMult(m, totalSetsPlayed, won) * soloMult(m);
 
@@ -366,7 +380,7 @@ function computeElo(players, matches) {
       const partnerId = inA ? (m.a1 === p.id ? m.a2 : m.a1) : (m.b1 === p.id ? m.b2 : m.b1);
       const opps = inA ? tm(m.b1, m.b2) : tm(m.a1, m.a2);
       const pn = id => players.find(pl => pl.id === id)?.name || "?";
-      const setsTxt = m.sets.map(s => inA ? `${s.a}-${s.b}` : `${s.b}-${s.a}`).join(" · ");
+      const setsTxt = setsText(m, !inA);
       const d = new Date(m.date);
       const dateShort = `${d.getDate()}/${d.getMonth() + 1}`;
       const dateLong = d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
@@ -393,7 +407,7 @@ function computeElo(players, matches) {
       const won = (inA && aSets>bSets)||(!inA && bSets>aSets);
       const partnerId = inA ? (m.a1 === p.id ? m.a2 : m.a1) : (m.b1 === p.id ? m.b2 : m.b1);
       const opps = inA ? tm(m.b1, m.b2) : tm(m.a1, m.a2);
-      const setsTxt = m.sets.map(s => inA ? `${s.a}-${s.b}` : `${s.b}-${s.a}`).join(" · ");
+      const setsTxt = setsText(m, !inA);
       const dateTxt = new Date(m.date).toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
       return { won, partner: partnerId ? pNameL(partnerId) : "Solo", opp1: pNameL(opps[0]), opp2: opps[1] ? pNameL(opps[1]) : "", setsTxt, dateTxt };
     }).reverse();
@@ -597,7 +611,7 @@ function tennisExtras(players, matches) {
     const aS = m.sets.filter(s => s.a > s.b).length, bS = m.sets.filter(s => s.b > s.a).length;
     const aWin = aS > bS;
     const W = aWin ? tm(m.a1, m.a2) : tm(m.b1, m.b2), L = aWin ? tm(m.b1, m.b2) : tm(m.a1, m.a2);
-    if (m.sets.length >= 3) W.forEach(id => { if (third[id] !== undefined) third[id]++; });
+    if (m.sets.length >= 3 && !m.superTieBreak) W.forEach(id => { if (third[id] !== undefined) third[id]++; });
     (m.superTieBreak ? m.sets.slice(0, -1) : m.sets).forEach(s => {
       const hi = Math.max(s.a, s.b), lo = Math.min(s.a, s.b);
       if (hi === 6 && lo === 0) { (s.a > s.b ? tm(m.a1, m.a2) : tm(m.b1, m.b2)).forEach(id => { if (bagF[id] !== undefined) bagF[id]++; }); (s.a > s.b ? tm(m.b1, m.b2) : tm(m.a1, m.a2)).forEach(id => { if (bagA[id] !== undefined) bagA[id]++; }); }
@@ -1608,6 +1622,22 @@ export default function PadelTracker() {
     persist({ ...data, players: allPlayers.filter(p => p.id !== id) });
   }
 
+  function toggleStb() {
+    setMatchForm(f => {
+      if (f.superTieBreak) return { ...f, superTieBreak: false, sets: f.sets.slice(0, 2) };
+      const base = f.sets.slice(0, 2);
+      while (base.length < 2) base.push({ a: "", b: "" });
+      return { ...f, superTieBreak: true, sets: [...base, f.sets[2] || { a: "", b: "" }] };
+    });
+  }
+  function toggleStbEdit() {
+    setEditForm(f => {
+      if (f.superTieBreak) return { ...f, superTieBreak: false, sets: f.sets.slice(0, 2) };
+      const base = f.sets.slice(0, 2);
+      while (base.length < 2) base.push({ a: "", b: "" });
+      return { ...f, superTieBreak: true, sets: [...base, f.sets[2] || { a: "", b: "" }] };
+    });
+  }
   function addSet() { setMatchForm(f => ({ ...f, sets: [...f.sets, { a: "", b: "" }] })); }
   function removeSet(i) {
     if (matchForm.sets.length <= 1) return;
@@ -1634,6 +1664,10 @@ export default function PadelTracker() {
     const parsedSets = sets.map(s => ({ a: parseInt(s.a), b: parseInt(s.b) }));
     if (parsedSets.some(s => isNaN(s.a) || isNaN(s.b))) {
       setFlash("Remplis tous les scores."); setTimeout(() => setFlash(null), 3000); return;
+    }
+    if (matchForm.superTieBreak) {
+      const err = stbError(parsedSets);
+      if (err) { setFlash(err); setTimeout(() => setFlash(null), 4000); return; }
     }
     const match = { id: uid(), ...(sport === "tennis" ? { sport: "tennis" } : {}), date: dateForNewMatch(matchForm.date), a1, a2: solo ? "" : a2, b1, b2: solo ? "" : b2, sets: parsedSets, superTieBreak: matchForm.superTieBreak, note };
     if (!isAdmin) {
@@ -1686,6 +1720,7 @@ export default function PadelTracker() {
     if (!f.a1 || !f.b1 || f.a1 === f.b1) { setFlash("2 joueurs différents requis."); setTimeout(() => setFlash(null), 3000); return; }
     const parsed = f.sets.map(s => ({ a: parseInt(s.a), b: parseInt(s.b) }));
     if (parsed.some(s => isNaN(s.a) || isNaN(s.b))) { setFlash("Remplis tous les scores."); setTimeout(() => setFlash(null), 3000); return; }
+    if (f.superTieBreak) { const err = stbError(parsed); if (err) { setFlash(err); setTimeout(() => setFlash(null), 4000); return; } }
     if (persist({ ...data, matches: allMatches.map(m => m.id === editMatchId ? { ...m, a1: f.a1, a2: "", b1: f.b1, b2: "", sets: parsed, superTieBreak: f.superTieBreak, note: f.note } : m) })) {
       setEditMatchId(null); setEditForm(null);
       setFlash("✓ Match modifié."); setTimeout(() => setFlash(null), 2000);
@@ -2013,7 +2048,7 @@ export default function PadelTracker() {
                         const aWin = aS > bS;
                         const winners = aWin ? tm(lm.a1, lm.a2) : tm(lm.b1, lm.b2);
                         const losers = aWin ? tm(lm.b1, lm.b2) : tm(lm.a1, lm.a2);
-                        const setsTxt = lm.sets.map(s => aWin ? `${s.a}-${s.b}` : `${s.b}-${s.a}`).join(" · ");
+                        const setsTxt = setsText(lm, !aWin);
                         const d = new Date(lm.date).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" });
                         const dateTxt = d.charAt(0).toUpperCase() + d.slice(1);
                         return (
@@ -2623,7 +2658,7 @@ export default function PadelTracker() {
                       const aWin = aS > bS;
                       const winners = aWin ? tm(m.a1, m.a2) : tm(m.b1, m.b2);
                       const losers = aWin ? tm(m.b1, m.b2) : tm(m.a1, m.a2);
-                      const setsTxt = m.sets.map(s => aWin ? `${s.a}-${s.b}` : `${s.b}-${s.a}`).join(" · ");
+                      const setsTxt = setsText(m, !aWin);
                       const dateStr = new Date(m.date).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
                       return (
                         <div style={{ background: `linear-gradient(135deg, ${C.accent}0A, ${C.card})`, border: `1px solid ${C.accent}33`, borderRadius: 16, padding: 12 }}>
@@ -2756,7 +2791,7 @@ export default function PadelTracker() {
 
             const matchLabel = m => `${teamLbl(pName, m.winners, "/")} vs ${teamLbl(pName, m.losers, "/")}`;
             // Sets orientés du point de vue des vainqueurs (listés en premier dans matchLabel)
-            const setsStr = m => m.sets.map(s => m.aWin ? `${s.a}-${s.b}` : `${s.b}-${s.a}`).join(" · ");
+            const setsStr = m => setsText(m, !m.aWin);
 
             // Rankings for each record
             const rBiggestWin = [...matchStats].sort((a,b) => b.diff - a.diff);
@@ -2775,7 +2810,7 @@ export default function PadelTracker() {
               const realG = m.superTieBreak ? m.sets.slice(0, -1) : m.sets;
               [[m.a1, "A"], [m.a2, "A"], [m.b1, "B"], [m.b2, "B"]].forEach(([id, team]) => {
                 if (setsWon[id] === undefined) return;
-                m.sets.forEach(s => {
+                realG.forEach(s => {
                   const mine = team === "A" ? s.a : s.b;
                   const theirs = team === "A" ? s.b : s.a;
                   if (mine > theirs) setsWon[id]++; else setsLost[id]++;
@@ -2844,7 +2879,7 @@ export default function PadelTracker() {
             sorted.forEach(m => {
               const aS = m.sets.filter(s => s.a > s.b).length, bS = m.sets.filter(s => s.b > s.a).length;
               const aWin = aS > bS;
-              if (m.sets.length >= 3) (aWin ? tm(m.a1, m.a2) : tm(m.b1, m.b2)).forEach(id => { if (thirdSetWins[id] !== undefined) thirdSetWins[id]++; });
+              if (m.sets.length >= 3 && !m.superTieBreak) (aWin ? tm(m.a1, m.a2) : tm(m.b1, m.b2)).forEach(id => { if (thirdSetWins[id] !== undefined) thirdSetWins[id]++; });
               const realS = m.superTieBreak ? m.sets.slice(0, -1) : m.sets;
               realS.forEach(s => {
                 const hi = Math.max(s.a, s.b), lo = Math.min(s.a, s.b);
@@ -3527,19 +3562,28 @@ export default function PadelTracker() {
                   {matchForm.sets.length === 1 && <span style={{ fontSize: 10, color: C.accent, background: C.accent + "18", border: `1px solid ${C.accent}44`, borderRadius: 4, padding: "2px 6px", fontWeight: 600 }}>FORMAT 1 SET · ×0.70</span>}
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                  {matchForm.sets.map((s, i) => (
-                    <div key={i} style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                      <span style={{ fontSize: 11, color: C.muted, width: 40 }}>Set {i + 1}</span>
-                      <input type="number" min="0" max="7" placeholder="A" value={s.a} onChange={e => setSet(i, "a", e.target.value)} style={{ width: 60, textAlign: "center" }} />
-                      <span style={{ color: C.muted }}>–</span>
-                      <input type="number" min="0" max="7" placeholder="B" value={s.b} onChange={e => setSet(i, "b", e.target.value)} style={{ width: 60, textAlign: "center" }} />
-                      {matchForm.sets.length > 1 && (
-                        <button onClick={() => removeSet(i)} style={{ background: C.red + "22", color: C.red, padding: "4px 8px", fontSize: 12 }}>✕</button>
-                      )}
-                    </div>
-                  ))}
-                  <button onClick={addSet} style={{ background: "transparent", border: `1px dashed ${C.border}`, color: C.muted, padding: "6px", fontSize: 12 }}>+ Set</button>
-                  <div style={{ fontSize: 11, color: C.muted }}>Un 3e set décisif (super tie-break) s'écrit comme un set normal, par exemple 7-6.</div>
+                  {matchForm.sets.map((s, i) => {
+                    const isStb = matchForm.superTieBreak && i === 2;
+                    return (
+                      <div key={i} style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                        <span style={{ fontSize: 11, color: isStb ? C.accent : C.muted, width: 40, fontWeight: isStb ? 700 : 400 }}>{isStb ? "Super TB" : `Set ${i + 1}`}</span>
+                        <input type="number" min="0" max={isStb ? 30 : 7} placeholder={isStb ? "10" : "A"} value={s.a} onChange={e => setSet(i, "a", e.target.value)} style={{ width: 60, textAlign: "center" }} />
+                        <span style={{ color: C.muted }}>–</span>
+                        <input type="number" min="0" max={isStb ? 30 : 7} placeholder={isStb ? "7" : "B"} value={s.b} onChange={e => setSet(i, "b", e.target.value)} style={{ width: 60, textAlign: "center" }} />
+                        {!matchForm.superTieBreak && matchForm.sets.length > 1 && (
+                          <button onClick={() => removeSet(i)} style={{ background: C.red + "22", color: C.red, padding: "4px 8px", fontSize: 12 }}>✕</button>
+                        )}
+                      </div>
+                    );
+                  })}
+                  {!matchForm.superTieBreak && matchForm.sets.length < 3 && (
+                    <button onClick={addSet} style={{ background: "transparent", border: `1px dashed ${C.border}`, color: C.muted, padding: "6px", fontSize: 12 }}>+ Set</button>
+                  )}
+                  <div onClick={toggleStb} style={{ display: "flex", alignItems: "center", gap: 10, cursor: "pointer", background: matchForm.superTieBreak ? C.accent + "18" : C.surface, border: `1px solid ${matchForm.superTieBreak ? C.accent : C.border}`, borderRadius: 12, padding: "10px 12px" }}>
+                    <span style={{ width: 20, height: 20, borderRadius: 6, border: `2px solid ${matchForm.superTieBreak ? C.accent : C.muted}`, background: matchForm.superTieBreak ? C.accent : "transparent", color: "#09090B", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 800, flexShrink: 0 }}>{matchForm.superTieBreak ? "✓" : ""}</span>
+                    <span style={{ fontSize: 12, fontWeight: 600, color: matchForm.superTieBreak ? C.accent : C.text }}>Super tie-break (1 set partout, puis jeu décisif en 10 points)</span>
+                  </div>
+                  <div style={{ fontSize: 10, color: C.muted }}>Un 3e set classique se saisit comme un set normal. Le super tie-break donne une victoire normale (défaite comme un 2-1), mais il ne compte ni comme un set gagné, ni dans le % de jeux, ni dans les sets au 7e jeu.</div>
                 </div>
               </div>
 
@@ -3659,12 +3703,16 @@ export default function PadelTracker() {
                             ))}
                             {editForm.sets.map((s, i) => (
                               <div key={i} style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                                <span style={{ fontSize: 11, color: C.muted, width: 46 }}>{`Set ${i + 1}`}</span>
+                                <span style={{ fontSize: 11, color: editForm.superTieBreak && i === 2 ? C.accent : C.muted, width: 46 }}>{editForm.superTieBreak && i === 2 ? "Super TB" : `Set ${i + 1}`}</span>
                                 <input type="number" inputMode="numeric" value={s.a} onChange={e => setEditForm(f => ({ ...f, sets: f.sets.map((x, k) => k === i ? { ...x, a: e.target.value } : x) }))} />
                                 <span style={{ color: C.muted }}>–</span>
                                 <input type="number" inputMode="numeric" value={s.b} onChange={e => setEditForm(f => ({ ...f, sets: f.sets.map((x, k) => k === i ? { ...x, b: e.target.value } : x) }))} />
                               </div>
                             ))}
+                            <div onClick={toggleStbEdit} style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", fontSize: 12, color: editForm.superTieBreak ? C.accent : C.muted }}>
+                              <span style={{ width: 18, height: 18, borderRadius: 5, border: `2px solid ${editForm.superTieBreak ? C.accent : C.muted}`, background: editForm.superTieBreak ? C.accent : "transparent", color: "#09090B", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, fontWeight: 800 }}>{editForm.superTieBreak ? "✓" : ""}</span>
+                              Super tie-break (3e set en 10 points)
+                            </div>
                             <input placeholder="Note (optionnel)" value={editForm.note} onChange={e => setEditForm(f => ({ ...f, note: e.target.value }))} />
                             <div style={{ display: "flex", gap: 8 }}>
                               <button onClick={saveEdit} style={{ flex: 1, background: C.accent, color: "#080E0A", fontWeight: 700, padding: "10px" }}>Enregistrer</button>
