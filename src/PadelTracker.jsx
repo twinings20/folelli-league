@@ -1225,7 +1225,7 @@ function PlayerModal({ player, qualifiedOnly, monthTitles, info, extras, matches
         <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 8 }}>
           {player.rival && (
             <div style={{ display: "flex", alignItems: "center", gap: 10, background: C.surface, borderRadius: 16, padding: "8px 12px" }}>
-              <span style={{ fontSize: 16 }}>⚔️</span>
+              <span style={{ fontSize: 16 }}>🆚</span>
               <span style={{ fontSize: 10, color: C.muted, fontWeight: 700, width: 88, flexShrink: 0 }}>RIVAL</span>
               <span style={{ fontSize: 11.5, fontWeight: 600, color: C.accent }}>{player.rival.name} ({player.rival.total} confrontation{player.rival.total > 1 ? "s" : ""} · {player.rival.w}V-{player.rival.total - player.rival.w}D)</span>
             </div>
@@ -1478,6 +1478,27 @@ export default function PadelTracker() {
       setPhoneEditId(null); reloadPhones(); flashMsg("✓ Numéro mis à jour.");
     } else flashMsg("Échec (code admin ?).");
   }
+  async function exportData() {
+    const ph = await rpcJson("admin_get_phones", { admin_code: adminCode });
+    const payload = {
+      app: "TC Folelli League", exportedAt: new Date().toISOString(),
+      data, phones: ph && ph.ok ? ph.phones : null, challenges, pendingScores: pending,
+    };
+    const d = new Date();
+    const name = `folelli-sauvegarde-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}.json`;
+    const text = JSON.stringify(payload, null, 2);
+    try {
+      const file = new File([text], name, { type: "application/json" });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title: "Sauvegarde TC Folelli League" });
+        flashMsg("✓ Sauvegarde prête."); return;
+      }
+    } catch (e) { if (e && e.name === "AbortError") return; }
+    const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+    const a = document.createElement("a"); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    flashMsg("✓ Sauvegarde téléchargée.");
+  }
   async function saveNewClubCode() {
     const v = newClubCode.trim();
     if (v.length < 6) { flashMsg("6 caractères minimum."); return; }
@@ -1689,7 +1710,7 @@ export default function PadelTracker() {
   ];
   const moreTabs = [
     { id: "duos", label: "Duos", icon: "🤝" },
-    { id: "h2h", label: "Face à Face", icon: "⚔️" },
+    { id: "h2h", label: "Pronostics", icon: "🔮" },
     { id: "records", label: "Statistiques", icon: "📊" },
     { id: "history", label: "Historique", icon: "📋" },
     { id: "players", label: "Joueurs", icon: "👤" },
@@ -2332,7 +2353,7 @@ export default function PadelTracker() {
             );
           })()}
 
-          {/* ── FACE À FACE ── */}
+          {/* ── PRONOSTICS ── */}
           {tab === "h2h" && (() => {
             const pName = id => players.find(p => p.id === id)?.name || "?";
             const sortedAsc = [...matches].map((m, i) => ({ ...m, _idx: i })).sort((a, b) => new Date(a.date) - new Date(b.date) || a._idx - b._idx);
@@ -2452,7 +2473,7 @@ export default function PadelTracker() {
 
             return (
               <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-                <h2 style={{ fontFamily: "'Bebas Neue'", fontSize: 20, letterSpacing: 2, color: C.accent }}>FACE À FACE</h2>
+                <h2 style={{ fontFamily: "'Bebas Neue'", fontSize: 20, letterSpacing: 2, color: C.accent }}>PRONOSTICS</h2>
 
                 {/* Sélecteurs */}
                 <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
@@ -2870,7 +2891,7 @@ export default function PadelTracker() {
                 detail: <Top3 valueColor={C.accent} entries={rThird.map(p => ({ label: p.name, value: `${thirdSetWins[p.id]} match${thirdSetWins[p.id] > 1 ? "s" : ""} décisif${thirdSetWins[p.id] > 1 ? "s" : ""}` }))} /> },
               rSeven[0] && { icon: "7️⃣", title: "Sets gagnés au 7e jeu", holder: rSeven[0].name, value: `${sevenSets[rSeven[0].id]}`, color: C.blue,
                 detail: <Top3 valueColor={C.blue} entries={rSeven.map(p => ({ label: `${p.name} (7-5 ou 7-6)`, value: `${sevenSets[p.id]}` }))} /> },
-              rRivalry[0] && { icon: "⚔️", title: "Rivalité n°1", holder: duelLabel(rRivalry[0]), value: `${rRivalry[0].n} matchs (${duelScore(rRivalry[0])})`, color: C.accent,
+              rRivalry[0] && { icon: "🆚", title: "Rivalité n°1", holder: duelLabel(rRivalry[0]), value: `${rRivalry[0].n} matchs (${duelScore(rRivalry[0])})`, color: C.accent,
                 detail: <Top3 valueColor={C.accent} entries={rRivalry.map(d => ({ label: duelLabel(d), value: `${d.n} matchs · ${duelScore(d)}` }))} /> },
               rClose[0] && { icon: "🤝", title: "Duel le + serré", holder: duelLabel(rClose[0]), value: duelScore(rClose[0]), color: C.green,
                 detail: <Top3 valueColor={C.green} entries={rClose.map(d => ({ label: `${duelLabel(d)} (${d.n} matchs)`, value: duelScore(d) }))} /> },
@@ -3147,7 +3168,7 @@ export default function PadelTracker() {
                           <>
                             <div style={{ fontFamily: "'Bebas Neue'", fontSize: 18, letterSpacing: 2, color: C.accent, marginTop: 6 }}>🏆 TROPHÉES {seasonLabel(year)}</div>
                             <div style={{ fontSize: 10, color: C.muted, marginBottom: 4 }}>Remis à zéro chaque saison · appuie pour le top 5</div>
-                            <Trophy icon="⚔️" title="ATTAQUANT DE LA SAISON" sub="Jeux gagnés par set · min. 5 matchs" color={C.red}
+                            <Trophy icon="🚀" title="ATTAQUANT DE LA SAISON" sub="Jeux gagnés par set · min. 5 matchs" color={C.red}
                               top3={attaquant} valueFmt={v => v.toFixed(1)} empty="Aucun joueur à 5 matchs cette saison." />
                             <Trophy icon="🧱" title="DÉFENSEUR DE LA SAISON" sub="Jeux encaissés par set · min. 5 matchs" color={C.blue}
                               top3={defenseur} valueFmt={v => v.toFixed(1)} empty="Aucun joueur à 5 matchs cette saison." />
@@ -3178,7 +3199,7 @@ export default function PadelTracker() {
                                     return (
                                       <div key={yr} style={{ marginTop: 6 }}>
                                         <div style={{ fontSize: 12, fontWeight: 700, color: C.accent, marginBottom: 4 }}>Saison {seasonLabel(yr)}</div>
-                                        {line(yr, "⚔️", "ATTAQUANT", C.red, t.attaquant, v => v.toFixed(1))}
+                                        {line(yr, "🚀", "ATTAQUANT", C.red, t.attaquant, v => v.toFixed(1))}
                                         {line(yr, "🧱", "DÉFENSEUR", C.blue, t.defenseur, v => v.toFixed(1))}
                                         {line(yr, "📈", "PROGRESSION", C.green, t.progression, v => `${v >= 0 ? "+" : ""}${v}`)}
                                       </div>
@@ -3785,6 +3806,11 @@ export default function PadelTracker() {
                       <button onClick={saveNewClubCode} style={{ background: C.accent, color: "#080E0A", padding: "8px 14px", fontWeight: 700 }}>OK</button>
                     </div>
                     <div style={{ fontSize: 10, color: C.muted, marginTop: 6 }}>Sert aux défis et aux numéros. Le code actuel ne peut pas être relu : si tu l'oublies, remets-en un nouveau ici et redonne-le aux joueurs.</div>
+                  </div>
+                  <div style={{ marginTop: 12, paddingTop: 12, borderTop: `1px solid ${C.border}` }}>
+                    <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 6 }}>💾 Sauvegarde</div>
+                    <button onClick={exportData} style={{ width: "100%", background: C.surface, border: `1px solid ${C.border}`, color: C.text, padding: "11px", fontSize: 13, fontWeight: 700, borderRadius: 14 }}>Exporter toutes les données</button>
+                    <div style={{ fontSize: 10, color: C.muted, marginTop: 6 }}>Joueurs, matchs, défis et numéros dans un seul fichier. Garde-le dans Fichiers : le fichier contient les numéros de téléphone, ne le partage pas.</div>
                   </div>
                   </>
                 ) : (
