@@ -84,6 +84,47 @@ async function rpcCall(name, body) {
   } catch { return false; }
 }
 
+async function rpcJson(name, body) {
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${name}`, {
+      method: "POST",
+      headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    });
+    if (!res.ok) return { ok: false, error: "network" };
+    return await res.json();
+  } catch { return { ok: false, error: "network" }; }
+}
+async function loadChallenges() {
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/challenges?select=id,created_at,challenger_id,target_id&order=created_at.asc`, {
+      headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` }
+    });
+    if (!res.ok) return [];
+    const rows = await res.json();
+    return Array.isArray(rows) ? rows : [];
+  } catch { return []; }
+}
+const SITE_URL = "https://folelli-league.vercel.app";
+const DEFI_DAYS = 14;
+const normPhone = raw => {
+  let s = (raw || "").replace(/[^\d+]/g, "");
+  if (s.startsWith("00")) s = "+" + s.slice(2);
+  if (s.startsWith("0")) s = "+33" + s.slice(1);
+  else if (!s.startsWith("+") && s.length === 9) s = "+33" + s;
+  return /^\+\d{8,15}$/.test(s) ? s : null;
+};
+const defiMessage = meName => `Je suis ${meName}, je te défie pour la ligue TC Folelli 🎾 ${SITE_URL}`;
+const chatMessage = (meName, otherName) => `Salut ${otherName.split(" ")[0]}, c'est ${meName}. Pour notre défi de la ligue TC Folelli : on se cale un match ? 🎾`;
+const waLink = (phone, msg) => `https://wa.me/${phone.replace("+", "")}?text=${encodeURIComponent(msg)}`;
+const smsLink = (phone, msg) => `sms:${phone}&body=${encodeURIComponent(msg)}`;
+const surnameOf = n => {
+  const w = (n || "").split(" ");
+  const up = w.filter(x => x === x.toUpperCase() && /[A-ZÀ-Ý]/.test(x));
+  const s = up.length ? up.join(" ") : w[w.length - 1];
+  return s.toLowerCase().replace(/(^|[\s-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
+};
+
 async function saveToCloud(adminCode, data) {
   try {
     const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${SAVE_RPC}`, {
@@ -1334,6 +1375,117 @@ export default function PadelTracker() {
 
   const isAdmin = adminCode.length > 0;
 
+  // ── Défis, numéros, code du club ──
+  const flashMsg = (t, ms = 3000) => { setFlash(t); setTimeout(() => setFlash(null), ms); };
+  const [challenges, setChallenges] = useState([]);
+  const reloadChallenges = () => loadChallenges().then(setChallenges);
+  const [phoneIds, setPhoneIds] = useState([]);
+  const reloadPhones = () => rpcJson("players_with_phone", {}).then(r => setPhoneIds(Array.isArray(r) ? r : []));
+  useEffect(() => { reloadChallenges(); reloadPhones(); }, []);
+  const [meId, setMeIdState] = useState(() => { try { return localStorage.getItem("folelli_me") || ""; } catch { return ""; } });
+  const [clubCode, setClubCodeState] = useState(() => { try { return localStorage.getItem("folelli_club_code") || ""; } catch { return ""; } });
+  const [codeInput, setCodeInput] = useState("");
+  const [matchMode, setMatchMode] = useState("score");
+  const [defiTarget, setDefiTarget] = useState("");
+  const [phoneInput, setPhoneInput] = useState("");
+  const [noPhoneMsg, setNoPhoneMsg] = useState(null);
+  const [homeA, setHomeA] = useState("titre");
+  const [homeB, setHomeB] = useState("resultats");
+  const [adminPhones, setAdminPhones] = useState({});
+  const [phoneEditId, setPhoneEditId] = useState(null);
+  const [phoneEditVal, setPhoneEditVal] = useState("");
+  const [newClubCode, setNewClubCode] = useState("");
+  useEffect(() => {
+    if (isAdmin) rpcJson("admin_get_phones", { admin_code: adminCode }).then(r => { if (r && r.ok) setAdminPhones(r.phones || {}); });
+  }, [isAdmin]);
+  const setMe = id => { setMeIdState(id); setNoPhoneMsg(null); try { localStorage.setItem("folelli_me", id); } catch {} };
+  const storeClubCode = v => { setClubCodeState(v); try { localStorage.setItem("folelli_club_code", v); } catch {} };
+  const pairIn = (m, a, b) => { const ids = [...tm(m.a1, m.a2), ...tm(m.b1, m.b2)]; return ids.includes(a) && ids.includes(b); };
+  const activeDefis = challenges.filter(c => {
+    const age = Date.now() - new Date(c.created_at).getTime();
+    if (age > DEFI_DAYS * 86400000) return false;
+    if (!players.some(p => p.id === c.challenger_id) || !players.some(p => p.id === c.target_id)) return false;
+    return !matches.some(m => new Date(m.date) >= new Date(c.created_at) && pairIn(m, c.challenger_id, c.target_id));
+  }).map(c => ({
+    ...c,
+    left: Math.max(0, DEFI_DAYS - Math.floor((Date.now() - new Date(c.created_at).getTime()) / 86400000)),
+    awaiting: pending.some(r => r.payload && pairIn(r.payload, c.challenger_id, c.target_id)),
+  }));
+  const receivedCount = id => activeDefis.filter(c => c.target_id === id).length;
+  const sentCount = id => activeDefis.filter(c => c.challenger_id === id).length;
+  const myDefis = meId ? activeDefis.filter(c => c.challenger_id === meId || c.target_id === meId) : [];
+  const nameOf = id => players.find(p => p.id === id)?.name || "?";
+
+  async function submitClubCode() {
+    const v = codeInput.trim();
+    if (!v) return;
+    const r = await rpcJson("check_club_code", { code: v });
+    if (r && r.ok) { storeClubCode(v); setCodeInput(""); flashMsg("✓ Code du club enregistré sur ce téléphone."); }
+    else flashMsg("Code du club incorrect (ou pas encore défini par l'admin).", 3500);
+  }
+  async function openChat(otherId, channel, isNew) {
+    const me = players.find(p => p.id === meId), other = players.find(p => p.id === otherId);
+    if (!me || !other) return;
+    const msg = isNew ? defiMessage(me.name) : chatMessage(me.name, other.name);
+    const r = await rpcJson("get_phone", { club_code: clubCode, pid: otherId });
+    if (!r.ok && r.error === "code") { flashMsg("Code du club incorrect."); return; }
+    if (!r.ok) { flashMsg("Connexion impossible, réessaie."); return; }
+    if (!r.phone) { setNoPhoneMsg({ name: other.name, msg }); return; }
+    window.location.href = channel === "wa" ? waLink(r.phone, msg) : smsLink(r.phone, msg);
+  }
+  async function launchDefi(channel) {
+    if (!meId || !defiTarget) return;
+    if (!clubCode) { flashMsg("Entre d'abord le code du club."); return; }
+    const r = await rpcJson("create_challenge", { club_code: clubCode, challenger: meId, target: defiTarget });
+    if (!r.ok) {
+      const t = nameOf(defiTarget).split(" ")[0];
+      flashMsg(({
+        code: "Code du club incorrect.",
+        pair: "Un défi existe déjà entre vous deux.",
+        target_full: `${t} a déjà 2 défis : il n'est plus disponible.`,
+        sender_full: "Tu as déjà lancé 2 défis. Attends qu'un soit joué.",
+        same: "Choisis un adversaire.",
+      })[r.error] || "Connexion impossible, réessaie.", 3800);
+      return;
+    }
+    await reloadChallenges();
+    const tgt = defiTarget; setDefiTarget("");
+    openChat(tgt, channel, true);
+  }
+  async function saveMyPhone() {
+    const ph = normPhone(phoneInput);
+    if (!ph) { flashMsg("Numéro invalide (ex : 06 12 34 56 78)."); return; }
+    const r = await rpcJson("set_my_phone", { club_code: clubCode, pid: meId, phone: ph });
+    if (r.ok) { setPhoneInput(""); reloadPhones(); flashMsg("✓ Numéro enregistré."); }
+    else if (r.error === "exists") flashMsg("Un numéro existe déjà : demande à l'admin de le modifier.", 4000);
+    else if (r.error === "code") flashMsg("Code du club incorrect.");
+    else flashMsg("Échec, réessaie.");
+  }
+  async function cancelDefi(cd) {
+    if (!window.confirm("Annuler ce défi ?")) return;
+    const r = isAdmin
+      ? await rpcJson("admin_cancel_challenge", { admin_code: adminCode, cid: cd.id })
+      : await rpcJson("cancel_challenge", { club_code: clubCode, cid: cd.id, me: meId });
+    if (r.ok) { reloadChallenges(); flashMsg("Défi annulé."); } else flashMsg("Échec, réessaie.");
+  }
+  async function saveAdminPhone(pid, raw) {
+    const t = (raw || "").trim();
+    const ph = t === "" ? "" : normPhone(t);
+    if (t !== "" && !ph) { flashMsg("Numéro invalide (ex : 06 12 34 56 78)."); return; }
+    const r = await rpcJson("admin_set_phone", { admin_code: adminCode, pid, phone: ph });
+    if (r.ok) {
+      setAdminPhones(prev => { const n = { ...prev }; if (ph) n[pid] = ph; else delete n[pid]; return n; });
+      setPhoneEditId(null); reloadPhones(); flashMsg("✓ Numéro mis à jour.");
+    } else flashMsg("Échec (code admin ?).");
+  }
+  async function saveNewClubCode() {
+    const v = newClubCode.trim();
+    if (v.length < 6) { flashMsg("6 caractères minimum."); return; }
+    const r = await rpcJson("set_club_code", { admin_code: adminCode, new_code: v });
+    if (r.ok) { storeClubCode(v); setNewClubCode(""); flashMsg("✓ Code du club enregistré. Donne-le aux joueurs.", 4000); }
+    else flashMsg("Échec (code admin ?).");
+  }
+
   function persist(next, force = false) {
     // Garde-fou : si les données affichées sont le jeu par défaut (cloud illisible ou vide),
     // on refuse d'écrire pour ne jamais écraser la vraie base par des données périmées.
@@ -1366,7 +1518,7 @@ export default function PadelTracker() {
     setRefreshing(true);
     loadFromCloud().then(({ data: cloud, error }) => {
       setRefreshing(false);
-      reloadPending();
+      reloadPending(); reloadChallenges(); reloadPhones();
       if (cloud) {
         setData(cloud); setCloudError(false); setCloudEmpty(false);
         setFlash("✓ Données à jour."); setTimeout(() => setFlash(null), 1800);
@@ -1544,6 +1696,112 @@ export default function PadelTracker() {
   ];
   const isMoreTab = moreTabs.some(t => t.id === tab);
 
+  const cardSt = { background: C.card, border: `1px solid ${C.border}`, borderRadius: 20, padding: 14 };
+  const lblSt = { fontSize: 10, color: C.muted, fontWeight: 700, letterSpacing: 1.5, marginBottom: 6 };
+  const chatBtns = (otherId) => (
+    <div style={{ display: "flex", gap: 6 }}>
+      <button onClick={() => openChat(otherId, "wa", false)} style={{ background: "#25D36622", color: "#25D366", border: "1px solid #25D36655", padding: "6px 10px", fontSize: 11, fontWeight: 700, borderRadius: 12 }}>💬 WhatsApp</button>
+      <button onClick={() => openChat(otherId, "sms", false)} style={{ background: C.surface, color: C.text, border: `1px solid ${C.border}`, padding: "6px 10px", fontSize: 11, fontWeight: 700, borderRadius: 12 }}>✉️ SMS</button>
+    </div>
+  );
+  const sortedPlayers = [...players].sort((a, b) => a.name.localeCompare(b.name));
+  const targetOk = id => id && id !== meId && receivedCount(id) < 2 && !activeDefis.some(c => (c.challenger_id === meId && c.target_id === id) || (c.challenger_id === id && c.target_id === meId));
+  const defiView = (
+    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      <div style={cardSt}>
+        <div style={lblSt}>🔑 CODE DU CLUB</div>
+        {clubCode ? (
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+            <span style={{ fontSize: 12, color: C.green }}>✓ Enregistré sur ce téléphone</span>
+            <button onClick={() => storeClubCode("")} style={{ background: C.border, color: C.muted, padding: "6px 10px", fontSize: 11 }}>Changer</button>
+          </div>
+        ) : (
+          <>
+            <div style={{ display: "flex", gap: 8 }}>
+              <input type="password" placeholder="Code du club" value={codeInput} onChange={e => setCodeInput(e.target.value)} onKeyDown={e => e.key === "Enter" && submitClubCode()} />
+              <button onClick={submitClubCode} style={{ background: C.accent, color: "#080E0A", padding: "8px 16px", fontWeight: 700 }}>OK</button>
+            </div>
+            <div style={{ fontSize: 10, color: C.muted, marginTop: 6 }}>Le code est donné par l'admin du club. Il n'est demandé qu'une fois.</div>
+          </>
+        )}
+      </div>
+
+      <div style={cardSt}>
+        <div style={lblSt}>👤 JE SUIS</div>
+        <select value={meId} onChange={e => setMe(e.target.value)} style={{ width: "100%" }}>
+          <option value="">— choisis ton nom —</option>
+          {sortedPlayers.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+        </select>
+      </div>
+
+      {meId && clubCode && !phoneIds.includes(meId) && (
+        <div style={{ ...cardSt, border: `1px solid ${C.accent}44` }}>
+          <div style={lblSt}>📞 TON NUMÉRO (FACULTATIF)</div>
+          <div style={{ fontSize: 11, color: C.muted, marginBottom: 8 }}>Pour que les autres puissent te contacter par WhatsApp ou SMS. Il n'est jamais affiché, seulement utilisé par les boutons. Une fois enregistré, seul l'admin peut le modifier.</div>
+          <div style={{ display: "flex", gap: 8 }}>
+            <input type="tel" placeholder="06 12 34 56 78" value={phoneInput} onChange={e => setPhoneInput(e.target.value)} onKeyDown={e => e.key === "Enter" && saveMyPhone()} />
+            <button onClick={saveMyPhone} style={{ background: C.accent, color: "#080E0A", padding: "8px 14px", fontWeight: 700 }}>OK</button>
+          </div>
+        </div>
+      )}
+
+      {meId && myDefis.length > 0 && (
+        <div style={cardSt}>
+          <div style={lblSt}>⚔️ TES DÉFIS</div>
+          {myDefis.map(cd => {
+            const mine = cd.challenger_id === meId;
+            const other = mine ? cd.target_id : cd.challenger_id;
+            return (
+              <div key={cd.id} style={{ padding: "10px 0", borderTop: `1px solid ${C.border}` }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
+                  <span style={{ fontSize: 13, fontWeight: 700 }}>{mine ? `Tu as défié ${surnameOf(nameOf(other))}` : `${surnameOf(nameOf(other))} t'a défié !`}</span>
+                  <span style={{ fontSize: 11, color: cd.awaiting ? C.accent : C.muted, flexShrink: 0 }}>{cd.awaiting ? "score envoyé" : `${cd.left} j restants`}</span>
+                </div>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 8, gap: 8 }}>
+                  {clubCode ? chatBtns(other) : <span style={{ fontSize: 10, color: C.muted }}>Entre le code du club pour écrire.</span>}
+                  {(mine || isAdmin) && <button onClick={() => cancelDefi(cd)} style={{ background: "transparent", color: C.muted, fontSize: 11, padding: "6px 8px" }}>✕ Annuler</button>}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {meId && clubCode && (
+        <div style={cardSt}>
+          <div style={lblSt}>🎾 LANCER UN DÉFI</div>
+          {sentCount(meId) >= 2 ? (
+            <div style={{ fontSize: 12, color: C.muted }}>Tu as déjà lancé 2 défis. Tu pourras en lancer un autre quand un sera joué ou expiré ({DEFI_DAYS} jours).</div>
+          ) : (
+            <>
+              <select value={defiTarget} onChange={e => setDefiTarget(e.target.value)} style={{ width: "100%" }}>
+                <option value="">— choisis ton adversaire —</option>
+                {sortedPlayers.filter(p => p.id !== meId).map(p => (
+                  <option key={p.id} value={p.id} disabled={!targetOk(p.id)}>{p.name}{!targetOk(p.id) ? (receivedCount(p.id) >= 2 ? " (indisponible)" : " (défi en cours)") : ""}</option>
+                ))}
+              </select>
+              <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
+                <button disabled={!defiTarget} onClick={() => launchDefi("wa")} style={{ flex: 1, background: defiTarget ? "#25D366" : C.border, color: defiTarget ? "#06210f" : C.muted, padding: "13px", fontWeight: 800, fontSize: 13, borderRadius: 14 }}>💬 WHATSAPP</button>
+                <button disabled={!defiTarget} onClick={() => launchDefi("sms")} style={{ flex: 1, background: C.surface, border: `1px solid ${C.border}`, color: defiTarget ? C.text : C.muted, padding: "13px", fontWeight: 800, fontSize: 13, borderRadius: 14 }}>✉️ SMS</button>
+              </div>
+              <div style={{ fontSize: 10, color: C.muted, marginTop: 8 }}>Le message est prêt : « Je suis {meId ? nameOf(meId) : "…"}, je te défie pour la ligue TC Folelli ». Il n'y a plus qu'à l'envoyer. {DEFI_DAYS} jours pour jouer le match.</div>
+            </>
+          )}
+        </div>
+      )}
+
+      {noPhoneMsg && (
+        <div style={{ ...cardSt, border: `1px solid ${C.accent}44` }}>
+          <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 6 }}>{noPhoneMsg.name.split(" ")[0]} n'a pas partagé son numéro</div>
+          <div style={{ fontSize: 11, color: C.muted, marginBottom: 8 }}>Le défi est enregistré. Copie le message et envoie-le où tu veux (groupe WhatsApp du club, par exemple) :</div>
+          <div style={{ fontSize: 12, background: C.surface, border: `1px solid ${C.border}`, borderRadius: 12, padding: 10, marginBottom: 8 }}>{noPhoneMsg.msg}</div>
+          <button onClick={() => { try { navigator.clipboard.writeText(noPhoneMsg.msg); flashMsg("✓ Message copié."); } catch { flashMsg("Copie impossible : sélectionne le texte."); } }}
+            style={{ background: C.accent, color: "#080E0A", padding: "10px 14px", fontWeight: 700, fontSize: 12, borderRadius: 12 }}>📋 Copier le message</button>
+        </div>
+      )}
+    </div>
+  );
+
   if (loading) return (
     <>
       <style>{css}</style>
@@ -1613,12 +1871,7 @@ export default function PadelTracker() {
             const champStats = champ ? eloStats.find(p => p.id === champ.id) : null;
             const pNameA = id => players.find(p => p.id === id)?.name || "?";
             const now = new Date();
-            const surname = n => {
-              const w = (n || "").split(" ");
-              const up = w.filter(x => x === x.toUpperCase() && /[A-ZÀ-Ý]/.test(x));
-              const s = up.length ? up.join(" ") : w[w.length - 1];
-              return s.toLowerCase().replace(/(^|[\s-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
-            };
+            const surname = surnameOf;
             const ranked = [...eloStats].sort((a, b) => b.elo - a.elo);
             const lead = ranked.length > 1 ? ranked[0].elo - ranked[1].elo : 0;
             const playedCount = eloStats.filter(p => p.played > 0).length;
@@ -1639,25 +1892,18 @@ export default function PadelTracker() {
               <p style={{ color: C.muted, fontSize: 13, textAlign: "center", marginTop: 40 }}>Pas encore de matchs — la ligue démarre bientôt !</p>
             );
 
-            const miniCard = (title, sub, rows, linkTxt, onClick) => (
-              <div className="tile-press" onClick={onClick} style={{ flex: 1, minWidth: 0, background: C.card, border: `1px solid ${C.border}`, borderRadius: 20, padding: 12, cursor: "pointer" }}>
-                <div style={{ fontSize: 9, color: C.accent, fontWeight: 700, letterSpacing: 1.5 }}>{title}</div>
-                <div style={{ fontSize: 9, color: C.muted, margin: "2px 0 6px" }}>{sub}</div>
-                {rows}
-                <div style={{ fontSize: 10, color: C.muted, textAlign: "right", marginTop: 6 }}>{linkTxt} ›</div>
-              </div>
-            );
-            const miniRow = (k, name, val, col) => (
-              <div key={k} style={{ display: "flex", alignItems: "center", gap: 5, padding: "6px 0", borderTop: `1px solid ${C.border}`, fontSize: 12 }}>
-                <span style={{ width: 16, fontSize: 12 }}>{k}</span>
-                <span style={{ flex: 1, minWidth: 0, fontWeight: 700, overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis" }}>{name}</span>
-                <b style={{ color: col, fontSize: 14, fontFamily: "'Rajdhani', sans-serif" }}>{val}</b>
-              </div>
-            );
-            const tile = (big, label, col) => (
+            const tile = (big, label) => (
               <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 16, padding: "12px 8px", textAlign: "center" }}>
-                <div style={{ fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, fontSize: 24, color: col || C.accent, lineHeight: 1 }}>{big}</div>
+                <div style={{ fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, fontSize: 24, color: C.accent, lineHeight: 1 }}>{big}</div>
                 <div style={{ fontSize: 9, color: C.muted, marginTop: 4, lineHeight: 1.3 }}>{label}</div>
+              </div>
+            );
+            const seg = (value, setValue, items) => (
+              <div style={{ display: "flex", background: C.surface, border: `1px solid ${C.border}`, borderRadius: 12, padding: 3, marginBottom: 8 }}>
+                {items.map(([k, l]) => (
+                  <button key={k} onClick={() => setValue(k)} style={{ flex: 1, padding: "7px 4px", fontSize: 11, fontWeight: 700, borderRadius: 9,
+                    background: value === k ? C.accent : "transparent", color: value === k ? "#09090B" : C.muted }}>{l}</button>
+                ))}
               </div>
             );
 
@@ -1665,11 +1911,26 @@ export default function PadelTracker() {
             const lastThree = [...matches].map((m, i) => ({ ...m, _idx: i }))
               .sort((a, b) => new Date(b.date) - new Date(a.date) || b._idx - a._idx).slice(0, 3);
 
+            // Défis à venir : les miens d'abord
+            const upcoming = [...activeDefis].sort((a, b) => {
+              const am = meId && (a.challenger_id === meId || a.target_id === meId) ? 0 : 1;
+              const bm = meId && (b.challenger_id === meId || b.target_id === meId) ? 0 : 1;
+              return am - bm || a.left - b.left;
+            });
+            const receivedForMe = meId ? activeDefis.filter(cd => cd.target_id === meId) : [];
+            const goDefi = () => { setMatchMode("defi"); setTab("match"); };
+
             return (
               <div style={{ display: "flex", flexDirection: "column", gap: 0, paddingBottom: 96 }}>
+                {receivedForMe.length > 0 && (
+                  <div className="tile-press" onClick={goDefi} style={{ background: C.accent + "18", border: `1px solid ${C.accent}66`, borderRadius: 16, padding: "10px 14px", marginBottom: 10, cursor: "pointer", fontSize: 13, fontWeight: 700, color: C.accent }}>
+                    ⚔️ {receivedForMe.map(cd => surname(pNameA(cd.challenger_id))).join(" et ")} {receivedForMe.length > 1 ? "t'ont défié" : "t'a défié"} ! <span style={{ color: C.muted, fontWeight: 500 }}>Répondre ›</span>
+                  </div>
+                )}
+
                 {/* Hero champion provisoire */}
                 {champStats && (
-                  <div style={{ textAlign: "center", padding: "16px 0 16px" }}>
+                  <div style={{ textAlign: "center", padding: "12px 0 16px" }}>
                     <div style={{ fontSize: 10, letterSpacing: 3, color: C.muted, fontWeight: 700, marginBottom: 6 }}>👑 CHAMPION PROVISOIRE · {seasonLabel(currentSeason)}</div>
                     <div style={{ fontFamily: "'Bebas Neue'", fontSize: 32, letterSpacing: 2, color: C.accent, lineHeight: 1.05 }}>{champStats.name.toUpperCase()}</div>
                     {(() => { const rk = players.find(x => x.id === champStats.id)?.tennisRank; return rk ? <div style={{ display: "inline-block", marginTop: 6, fontSize: 12, fontWeight: 700, color: C.accent, border: `1px solid ${C.accent}66`, borderRadius: 8, padding: "1px 8px" }}>{rk}</div> : null; })()}
@@ -1689,44 +1950,81 @@ export default function PadelTracker() {
                   {tile(daysLeftS, "jours avant la fin de saison")}
                 </div>
 
-                {/* Course au titre + Joueur du mois */}
-                <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
-                  {miniCard("🎯 COURSE AU TITRE", "Chances de finir 1er",
-                    titleTop.map((t, i) => miniRow(String(i + 1), surname(t.name), pctOf(t.p), titleCols[i])),
-                    "Champion", () => { setPalmaresView("regnes"); setTab("reigns"); })}
-                  {miniCard("🏆 JOUEUR DU MOIS", `${daysLeftM} jour${daysLeftM > 1 ? "s" : ""} restant${daysLeftM > 1 ? "s" : ""}`,
-                    monthRows.length > 0
-                      ? monthRows.map((r, i) => miniRow(["🥇", "🥈", "🥉"][i], surname(pNameA(r.id)), `${r.score > 0 ? "+" : ""}${Math.round(r.score)}`, i === 0 ? C.accent : i === 1 ? C.text : C.muted))
-                      : <div style={{ fontSize: 10, color: C.muted, borderTop: `1px solid ${C.border}`, paddingTop: 8 }}>Pas encore de classement : il faut 2 matchs dans le mois.</div>,
-                    "Palmarès", () => { setPalmaresView("mois"); setTitrePeriod("mois"); setTab("reigns"); })}
+                {/* Carte à 2 volets : course au titre / joueur du mois */}
+                <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 20, padding: 14, marginBottom: 12 }}>
+                  {seg(homeA, setHomeA, [["titre", "🎯 Course au titre"], ["mois", "🏆 Joueur du mois"]])}
+                  {homeA === "titre" ? (
+                    <>
+                      <div style={{ fontSize: 10, color: C.muted, margin: "2px 0 4px" }}>Chances de finir 1er · {daysLeftS} jours restants</div>
+                      {titleTop.map((t, i) => (
+                        <div key={t.id} style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 0", borderTop: `1px solid ${C.border}` }}>
+                          <span style={{ width: 104, fontSize: 13, fontWeight: 700, overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis" }}>{surname(t.name)}</span>
+                          <div style={{ flex: 1, height: 5, background: C.surface, borderRadius: 3 }}><div style={{ width: `${Math.min(100, Math.round(t.p * 100))}%`, height: "100%", background: titleCols[i], borderRadius: 3 }} /></div>
+                          <span style={{ width: 40, textAlign: "right", fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, fontSize: 17, color: titleCols[i] }}>{pctOf(t.p)}</span>
+                        </div>
+                      ))}
+                      <div className="tile-press" onClick={() => { setPalmaresView("regnes"); setTab("reigns"); }} style={{ fontSize: 10, color: C.muted, textAlign: "right", marginTop: 6, cursor: "pointer" }}>Voir la course complète ›</div>
+                    </>
+                  ) : (
+                    <>
+                      <div style={{ fontSize: 10, color: C.muted, margin: "2px 0 4px" }}>{daysLeftM} jour{daysLeftM > 1 ? "s" : ""} restant{daysLeftM > 1 ? "s" : ""} dans la période</div>
+                      {monthRows.length > 0 ? monthRows.map((r, i) => (
+                        <div key={r.id} style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 0", borderTop: `1px solid ${C.border}` }}>
+                          <span style={{ width: 20, fontSize: 15 }}>{["🥇", "🥈", "🥉"][i]}</span>
+                          <span style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 700, overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis" }}>{surname(pNameA(r.id))}</span>
+                          <span style={{ fontSize: 10, color: C.muted }}>ΔELO {r.dElo >= 0 ? "+" : ""}{r.dElo} · {r.played} match{r.played > 1 ? "s" : ""}</span>
+                          <span style={{ width: 38, textAlign: "right", fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, fontSize: 17, color: i === 0 ? C.accent : i === 1 ? C.text : C.muted }}>{r.score > 0 ? "+" : ""}{Math.round(r.score)}</span>
+                        </div>
+                      )) : <div style={{ fontSize: 11, color: C.muted, borderTop: `1px solid ${C.border}`, paddingTop: 10 }}>Pas encore de classement : il faut 2 matchs dans la période.</div>}
+                      <div className="tile-press" onClick={() => { setPalmaresView("mois"); setTitrePeriod("mois"); setTab("reigns"); }} style={{ fontSize: 10, color: C.muted, textAlign: "right", marginTop: 6, cursor: "pointer" }}>Voir le palmarès ›</div>
+                    </>
+                  )}
                 </div>
 
-                {/* 3 derniers matchs */}
+                {/* Carte à 2 volets : derniers résultats / à venir */}
                 <div style={{ background: C.card, border: `1px solid ${C.accent}44`, borderRadius: 20, padding: 14, marginBottom: 16 }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 4 }}>
-                    <span style={{ fontSize: 10, letterSpacing: 2, color: C.accent, fontWeight: 700 }}>🎾 DERNIERS MATCHS</span>
-                    <span className="tile-press" onClick={() => setTab("history")} style={{ fontSize: 10, color: C.muted, cursor: "pointer" }}>Tout voir ›</span>
-                  </div>
-                  {lastThree.map(lm => {
-                    const aS = lm.sets.filter(s => s.a > s.b).length;
-                    const bS = lm.sets.filter(s => s.b > s.a).length;
-                    const aWin = aS > bS;
-                    const winners = aWin ? tm(lm.a1, lm.a2) : tm(lm.b1, lm.b2);
-                    const losers = aWin ? tm(lm.b1, lm.b2) : tm(lm.a1, lm.a2);
-                    const setsTxt = lm.sets.map(s => aWin ? `${s.a}-${s.b}` : `${s.b}-${s.a}`).join(" · ");
-                    const d = new Date(lm.date).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" });
-                    const dateTxt = d.charAt(0).toUpperCase() + d.slice(1);
-                    return (
-                      <div key={lm.id || lm._idx} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, padding: "9px 0", borderTop: `1px solid ${C.border}` }}>
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ fontSize: 10, color: C.muted }}>{dateTxt}</div>
-                          <div style={{ fontSize: 13, fontWeight: 700, color: C.green }}>{teamLbl(pNameA, winners)} <span style={{ fontSize: 11 }}>✓</span></div>
-                          <div style={{ fontSize: 12, color: C.muted, marginTop: 1 }}>{teamLbl(pNameA, losers)}</div>
+                  {seg(homeB, setHomeB, [["resultats", "🎾 Derniers résultats"], ["venir", `📅 À venir · ${activeDefis.length}`]])}
+                  {homeB === "resultats" ? (
+                    <>
+                      {lastThree.map(lm => {
+                        const aS = lm.sets.filter(s => s.a > s.b).length;
+                        const bS = lm.sets.filter(s => s.b > s.a).length;
+                        const aWin = aS > bS;
+                        const winners = aWin ? tm(lm.a1, lm.a2) : tm(lm.b1, lm.b2);
+                        const losers = aWin ? tm(lm.b1, lm.b2) : tm(lm.a1, lm.a2);
+                        const setsTxt = lm.sets.map(s => aWin ? `${s.a}-${s.b}` : `${s.b}-${s.a}`).join(" · ");
+                        const d = new Date(lm.date).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" });
+                        const dateTxt = d.charAt(0).toUpperCase() + d.slice(1);
+                        return (
+                          <div key={lm.id || lm._idx} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, padding: "9px 0", borderTop: `1px solid ${C.border}` }}>
+                            <div style={{ flex: 1, minWidth: 0 }}>
+                              <div style={{ fontSize: 10, color: C.muted }}>{dateTxt}</div>
+                              <div style={{ fontSize: 13, fontWeight: 700, color: C.green }}>{teamLbl(pNameA, winners)} <span style={{ fontSize: 11 }}>✓</span></div>
+                              <div style={{ fontSize: 12, color: C.muted, marginTop: 1 }}>{teamLbl(pNameA, losers)}</div>
+                            </div>
+                            <div style={{ fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, fontSize: 17, color: C.text, flexShrink: 0, textAlign: "right" }}>{setsTxt}</div>
+                          </div>
+                        );
+                      })}
+                      <div className="tile-press" onClick={() => setTab("history")} style={{ fontSize: 10, color: C.muted, textAlign: "right", marginTop: 4, cursor: "pointer" }}>Tout voir ›</div>
+                    </>
+                  ) : (
+                    <>
+                      {upcoming.length === 0 && <div style={{ fontSize: 12, color: C.muted, borderTop: `1px solid ${C.border}`, padding: "12px 0 4px" }}>Aucun match prévu pour le moment.</div>}
+                      {upcoming.slice(0, 3).map(cd => (
+                        <div key={cd.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, padding: "9px 0", borderTop: `1px solid ${C.border}` }}>
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <div style={{ fontSize: 13, fontWeight: 700 }}>{surname(pNameA(cd.challenger_id))} <span style={{ color: C.muted, fontWeight: 400 }}>vs</span> {surname(pNameA(cd.target_id))}</div>
+                            <div style={{ fontSize: 10, color: cd.awaiting ? C.accent : C.muted, marginTop: 2 }}>{cd.awaiting ? "score envoyé, en attente de validation" : `${cd.left} jour${cd.left > 1 ? "s" : ""} pour jouer`}</div>
+                          </div>
+                          {isAdmin && <button onClick={() => cancelDefi(cd)} style={{ background: "transparent", color: C.muted, fontSize: 12, padding: "4px 8px" }}>✕</button>}
+                          <span style={{ fontSize: 18 }}>🎾</span>
                         </div>
-                        <div style={{ fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, fontSize: 17, color: C.text, flexShrink: 0, textAlign: "right" }}>{setsTxt}</div>
-                      </div>
-                    );
-                  })}
+                      ))}
+                      {upcoming.length > 3 && <div className="tile-press" onClick={goDefi} style={{ fontSize: 11, color: C.muted, padding: "6px 0", cursor: "pointer" }}>+ {upcoming.length - 3} autre{upcoming.length - 3 > 1 ? "s" : ""} ›</div>}
+                      <div className="tile-press" onClick={goDefi} style={{ background: C.accent, color: "#09090B", fontWeight: 800, textAlign: "center", padding: "11px", borderRadius: 14, fontSize: 12, marginTop: 8, cursor: "pointer" }}>⚔️ LANCER UN DÉFI</div>
+                    </>
+                  )}
                 </div>
 
                 {/* CTA */}
@@ -1734,7 +2032,7 @@ export default function PadelTracker() {
                   <button onClick={() => setTab("ranking")} style={{ flex: 1, background: C.accent, color: "#080E0A", fontWeight: 700, borderRadius: 16, padding: "14px", fontSize: 13 }}>
                     VOIR LE CLASSEMENT
                   </button>
-                  <button onClick={() => setTab("match")} style={{ flex: 1, background: "transparent", border: `1px solid ${C.border}`, color: C.text, fontWeight: 600, borderRadius: 16, padding: "14px", fontSize: 13 }}>
+                  <button onClick={() => { setMatchMode("score"); setTab("match"); }} style={{ flex: 1, background: "transparent", border: `1px solid ${C.border}`, color: C.text, fontWeight: 600, borderRadius: 16, padding: "14px", fontSize: 13 }}>
                     + NOUVEAU MATCH
                   </button>
                 </div>
@@ -1801,6 +2099,9 @@ export default function PadelTracker() {
                             {p.streak >= 2 && <StreakBadge streak={p.streak} streakType={p.streakType} />}
                           </div>
                         ) : null}
+                        {activeDefis.filter(cd => cd.challenger_id === p.id || cd.target_id === p.id).map(cd => (
+                          <div key={cd.id} style={{ fontSize: 10, color: C.accent, marginTop: 3 }}>🎾 Match prévu contre {surnameOf(nameOf(cd.challenger_id === p.id ? cd.target_id : cd.challenger_id))}</div>
+                        ))}
                       </div>
                       <span style={{ textAlign: "center", fontSize: 12, fontWeight: 600 }}>
                         <span style={{ color: C.green }}>{p.wins}</span>
@@ -3099,6 +3400,14 @@ export default function PadelTracker() {
           {/* ── NOUVEAU MATCH ── */}
           {tab === "match" && (
             <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+              <div style={{ display: "flex", background: C.surface, border: `1px solid ${C.border}`, borderRadius: 14, padding: 3 }}>
+                {[["score", "Saisir un score"], ["defi", "⚔️ Défier"]].map(([k, l]) => (
+                  <button key={k} onClick={() => setMatchMode(k)} style={{ flex: 1, padding: "9px", fontSize: 12, fontWeight: 700, borderRadius: 11,
+                    background: matchMode === k ? C.accent : "transparent", color: matchMode === k ? "#09090B" : C.muted }}>{l}</button>
+                ))}
+              </div>
+              {matchMode === "defi" && defiView}
+              {matchMode === "score" && (<>
               {players.length < 2 && (
                 <div style={{ background: C.accent + "15", border: `1px solid ${C.accent}44`, borderRadius: 16, padding: 12, fontSize: 13, color: C.accent }}>
                   Il faut au moins 2 joueurs. Ajoute-les dans "Joueurs".
@@ -3223,6 +3532,7 @@ export default function PadelTracker() {
                 style={{ background: C.accent, color: "#080E0A", padding: "14px", fontSize: 15, fontWeight: 700, letterSpacing: 1, borderRadius: 16 }}>
                 {isAdmin ? "ENREGISTRER LE MATCH" : "ENVOYER LE SCORE"}
               </button>
+              </>)}
             </div>
           )}
 
@@ -3424,6 +3734,18 @@ export default function PadelTracker() {
                               ) : <span style={{ fontWeight: 700, color: C.accent }}>{p.tennisRank}{isAdmin ? " 🔒" : ""}</span>)}
                               <span>départ {p.tennisRank ? tennisStartElo(p.tennisRank) : "—"} · {st?.played || 0} match{st?.played !== 1 ? "s" : ""}</span>
                             </div>
+                            {isAdmin && (phoneEditId === p.id ? (
+                              <div style={{ display: "flex", gap: 6, marginTop: 6 }}>
+                                <input type="tel" autoFocus placeholder="06 12 34 56 78" value={phoneEditVal} onChange={e => setPhoneEditVal(e.target.value)}
+                                  onKeyDown={e => e.key === "Enter" && saveAdminPhone(p.id, phoneEditVal)} style={{ flex: 1, minWidth: 0, fontSize: 12 }} />
+                                <button onClick={() => saveAdminPhone(p.id, phoneEditVal)} style={{ background: C.green + "22", color: C.green, padding: "4px 10px", fontSize: 12 }}>✓</button>
+                                <button onClick={() => setPhoneEditId(null)} style={{ background: C.border, color: C.muted, padding: "4px 10px", fontSize: 12 }}>✕</button>
+                              </div>
+                            ) : (
+                              <div onClick={() => { setPhoneEditId(p.id); setPhoneEditVal(adminPhones[p.id] || ""); }} style={{ fontSize: 11, color: adminPhones[p.id] ? C.text : C.muted, marginTop: 4, cursor: "pointer" }}>
+                                📞 {adminPhones[p.id] || "ajouter un numéro"} <span style={{ color: C.muted }}>✎</span>
+                              </div>
+                            ))}
                           </div>
                           <span style={{ fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, fontSize: 18, color: C.accent }}>{st?.elo ?? ELO_START}</span>
                           {isAdmin && (
@@ -3455,6 +3777,14 @@ export default function PadelTracker() {
                     <input type="date" value={seasonEnd} min={todayStr()} onChange={e => { if (e.target.value && e.target.value !== seasonEnd) persist({ ...data, seasonEnd: e.target.value }); }}
                       style={{ width: "100%", maxWidth: "100%", boxSizing: "border-box", display: "block", minWidth: 0, margin: 0 }} />
                     <div style={{ fontSize: 10, color: C.muted, marginTop: 6 }}>Sert au compte à rebours et aux chances de titre de l'onglet Champion.</div>
+                  </div>
+                  <div style={{ marginTop: 12, paddingTop: 12, borderTop: `1px solid ${C.border}` }}>
+                    <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 6 }}>🔑 Code du club</div>
+                    <div style={{ display: "flex", gap: 8 }}>
+                      <input type="text" placeholder="Nouveau code (6 caractères min.)" value={newClubCode} onChange={e => setNewClubCode(e.target.value)} onKeyDown={e => e.key === "Enter" && saveNewClubCode()} style={{ flex: 1, minWidth: 0 }} />
+                      <button onClick={saveNewClubCode} style={{ background: C.accent, color: "#080E0A", padding: "8px 14px", fontWeight: 700 }}>OK</button>
+                    </div>
+                    <div style={{ fontSize: 10, color: C.muted, marginTop: 6 }}>Sert aux défis et aux numéros. Le code actuel ne peut pas être relu : si tu l'oublies, remets-en un nouveau ici et redonne-le aux joueurs.</div>
                   </div>
                   </>
                 ) : (
