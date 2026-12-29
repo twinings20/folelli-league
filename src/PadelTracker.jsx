@@ -106,6 +106,40 @@ async function loadChallenges() {
   } catch { return []; }
 }
 const SITE_URL = "https://folelli-league.vercel.app";
+// Cotes de victoire (même calcul que l'onglet Pronostics) : ELO + duels (±40) + forme sur 5 matchs (±10), marge 5 %
+function winOdds(aId, bId, matches, eloStats) {
+  const sA = eloStats.find(p => p.id === aId), sB = eloStats.find(p => p.id === bId);
+  if (!sA || !sB || aId === bId) return null;
+  const sorted = [...matches].map((m, i) => ({ ...m, _idx: i })).sort((x, y) => new Date(x.date) - new Date(y.date) || x._idx - y._idx);
+  let wA = 0, wB = 0;
+  sorted.forEach(m => {
+    const ta = tm(m.a1, m.a2), tb = tm(m.b1, m.b2);
+    const aInA = ta.includes(aId), aInB = tb.includes(aId);
+    const bInA = ta.includes(bId), bInB = tb.includes(bId);
+    if (!((aInA && bInB) || (aInB && bInA))) return;
+    const aS = m.sets.filter(s => s.a > s.b).length, bS = m.sets.filter(s => s.b > s.a).length;
+    const aWin = aS > bS;
+    if ((aInA && aWin) || (!aInA && !aWin)) wA++; else wB++;
+  });
+  const total = wA + wB;
+  const formAdj = pid => {
+    const res = sorted.filter(m => tm(m.a1, m.a2, m.b1, m.b2).includes(pid)).slice(-5).map(m => {
+      const aS = m.sets.filter(s => s.a > s.b).length, bS = m.sets.filter(s => s.b > s.a).length;
+      const inA = tm(m.a1, m.a2).includes(pid);
+      return (inA && aS > bS) || (!inA && bS > aS);
+    });
+    const n = res.length;
+    if (n < 2) return 0;
+    return 10 * (2 * res.filter(Boolean).length / n - 1) * (n / 5);
+  };
+  const h2hAdj = 40 * (wA - wB) / (total + 2);
+  const effA = sA.elo + h2hAdj / 2 + formAdj(aId);
+  const effB = sB.elo - h2hAdj / 2 + formAdj(bId);
+  const pA = Math.min(0.97, Math.max(0.03, 1 / (1 + Math.pow(10, (effB - effA) / 400))));
+  const od = p => Math.max(1.01, 1 / (p * 1.05));
+  return { pA, oA: od(pA), oB: od(1 - pA) };
+}
+const fmtOdd = o => o.toFixed(2).replace(".", ",");
 // Texte d'un score ; le super tie-break s'affiche entre crochets. flip = vue du joueur B
 const setsText = (m, flip = false, sep = " · ") => m.sets.map((s, i) => {
   const t = flip ? `${s.b}-${s.a}` : `${s.a}-${s.b}`;
@@ -1760,10 +1794,50 @@ export default function PadelTracker() {
       <button onClick={() => openChat(otherId, "sms", false)} style={{ background: C.surface, color: C.text, border: `1px solid ${C.border}`, padding: "6px 10px", fontSize: 11, fontWeight: 700, borderRadius: 12 }}>✉️ SMS</button>
     </div>
   );
+  const tousView = (
+    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      <div className="tile-press" onClick={() => setMatchMode("defi")} style={{ fontSize: 12, color: C.muted, cursor: "pointer" }}>‹ Retour aux défis</div>
+      <div style={cardSt}>
+        <div style={lblSt}>📅 TOUS LES DÉFIS À VENIR · {activeDefis.length}</div>
+        <div style={{ fontSize: 10, color: C.muted, marginBottom: 6 }}>Cotes de victoire pour le plaisir, pas de vrais paris.</div>
+        {activeDefis.length === 0 && <div style={{ fontSize: 12, color: C.muted, borderTop: `1px solid ${C.border}`, padding: "12px 0 4px" }}>Aucun match prévu pour le moment.</div>}
+        {[...activeDefis].sort((a, b) => a.left - b.left).map(cd => {
+          const o = winOdds(cd.challenger_id, cd.target_id, matches, eloStats);
+          const fav = o ? (o.oA <= o.oB ? "A" : "B") : null;
+          const chip = (id, odd, isFav) => (
+            <div style={{ flex: 1, minWidth: 0, background: C.surface, border: `1px solid ${isFav ? C.accent + "66" : C.border}`, borderRadius: 12, padding: "8px 10px", textAlign: "center" }}>
+              <div style={{ fontSize: 11, fontWeight: 700, overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis" }}>{surnameOf(nameOf(id))}</div>
+              <div style={{ fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, fontSize: 20, color: isFav ? C.accent : C.text }}>{fmtOdd(odd)}</div>
+            </div>
+          );
+          return (
+            <div key={cd.id} style={{ padding: "10px 0", borderTop: `1px solid ${C.border}` }}>
+              {o ? (
+                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  {chip(cd.challenger_id, o.oA, fav === "A")}
+                  <span style={{ fontSize: 11, color: C.muted }}>vs</span>
+                  {chip(cd.target_id, o.oB, fav === "B")}
+                </div>
+              ) : (
+                <div style={{ fontSize: 13, fontWeight: 700 }}>{surnameOf(nameOf(cd.challenger_id))} <span style={{ color: C.muted, fontWeight: 400 }}>vs</span> {surnameOf(nameOf(cd.target_id))}</div>
+              )}
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 6 }}>
+                <span style={{ fontSize: 10, color: cd.awaiting ? C.accent : C.muted }}>{cd.awaiting ? "score envoyé, en attente de validation" : `${cd.left} jour${cd.left > 1 ? "s" : ""} pour jouer`}</span>
+                {isAdmin && <button onClick={() => cancelDefi(cd)} style={{ background: "transparent", color: C.muted, fontSize: 11, padding: "2px 8px" }}>✕ Annuler</button>}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
   const sortedPlayers = [...players].sort((a, b) => a.name.localeCompare(b.name));
   const targetOk = id => id && id !== meId && receivedCount(id) < 2 && !activeDefis.some(c => (c.challenger_id === meId && c.target_id === id) || (c.challenger_id === id && c.target_id === meId));
   const defiView = (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      <div className="tile-press" onClick={() => setMatchMode("tous")} style={{ ...cardSt, padding: "10px 14px", display: "flex", justifyContent: "space-between", alignItems: "center", cursor: "pointer", fontSize: 12, fontWeight: 700 }}>
+        <span>📅 Tous les défis à venir · {activeDefis.length}</span><span style={{ color: C.muted }}>›</span>
+      </div>
       <div style={cardSt}>
         <div style={lblSt}>🔑 CODE DU CLUB</div>
         {clubCode ? (
@@ -2077,7 +2151,7 @@ export default function PadelTracker() {
                           <span style={{ fontSize: 18 }}>🎾</span>
                         </div>
                       ))}
-                      {upcoming.length > 3 && <div className="tile-press" onClick={goDefi} style={{ fontSize: 11, color: C.muted, padding: "6px 0", cursor: "pointer" }}>+ {upcoming.length - 3} autre{upcoming.length - 3 > 1 ? "s" : ""} ›</div>}
+                      {upcoming.length > 0 && <div className="tile-press" onClick={() => { setMatchMode("tous"); setTab("match"); }} style={{ fontSize: 11, color: C.muted, padding: "6px 0", cursor: "pointer", textAlign: "right" }}>Voir tous les défis ›</div>}
                       <div className="tile-press" onClick={goDefi} style={{ background: C.accent, color: "#09090B", fontWeight: 800, textAlign: "center", padding: "11px", borderRadius: 14, fontSize: 12, marginTop: 8, cursor: "pointer" }}>⚔️ LANCER UN DÉFI</div>
                     </>
                   )}
@@ -3459,10 +3533,11 @@ export default function PadelTracker() {
               <div style={{ display: "flex", background: C.surface, border: `1px solid ${C.border}`, borderRadius: 14, padding: 3 }}>
                 {[["score", "Saisir un score"], ["defi", "⚔️ Défier"]].map(([k, l]) => (
                   <button key={k} onClick={() => setMatchMode(k)} style={{ flex: 1, padding: "9px", fontSize: 12, fontWeight: 700, borderRadius: 11,
-                    background: matchMode === k ? C.accent : "transparent", color: matchMode === k ? "#09090B" : C.muted }}>{l}</button>
+                    background: (matchMode === k || (k === "defi" && matchMode === "tous")) ? C.accent : "transparent", color: (matchMode === k || (k === "defi" && matchMode === "tous")) ? "#09090B" : C.muted }}>{l}</button>
                 ))}
               </div>
               {matchMode === "defi" && defiView}
+              {matchMode === "tous" && tousView}
               {matchMode === "score" && (<>
               {players.length < 2 && (
                 <div style={{ background: C.accent + "15", border: `1px solid ${C.accent}44`, borderRadius: 16, padding: 12, fontSize: 13, color: C.accent }}>
