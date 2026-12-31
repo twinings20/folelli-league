@@ -264,6 +264,7 @@ function computePartnerRival(pid, sorted, players) {
 
   // Rival = adversaire le plus affronté
   const rival = Object.entries(rivalStats)
+    .filter(([, s]) => s.total >= 2)
     .sort(([, a], [, b]) => b.total - a.total)[0];
 
   const topPartners = Object.entries(partnerStats)
@@ -1292,7 +1293,7 @@ function PlayerModal({ player, qualifiedOnly, monthTitles, info, extras, matches
               <span style={{ fontSize: 11.5, fontWeight: 600, color: C.blue }}>{player.victime.name} ({player.victime.w}V-{player.victime.total - player.victime.w}D)</span>
             </div>
           )}
-          {!player.rival && (
+          {!player.rival && !player.beteNoire && !player.victime && (
             <p style={{ fontSize: 12, color: C.muted }}>Pas encore de matchs pour ces stats.</p>
           )}
         </div>
@@ -2845,7 +2846,7 @@ export default function PadelTracker() {
                 if (won) { curW++; curL=0; maxW=Math.max(maxW,curW); }
                 else     { curL++; curW=0; maxL=Math.max(maxL,curL); }
               });
-              return { name: p.name, maxW, maxL };
+              return { name: p.name, maxW, maxL, onW: curW === maxW && maxW >= 2, onL: curL === maxL && maxL >= 2 };
             });
 
             const medals = ["🥇", "🥈", "🥉"];
@@ -2943,8 +2944,8 @@ export default function PadelTracker() {
               });
               return { name: p.name, w, l, total: w + l };
             }).filter(g => g.total >= 2).sort((a, b) => (b.w / b.total) - (a.w / a.total) || b.w - a.w);
-            const rStreakW    = [...streakStats].filter(s=>s.maxW>=1).sort((a,b) => b.maxW - a.maxW);
-            const rStreakL    = [...streakStats].filter(s=>s.maxL>=1).sort((a,b) => b.maxL - a.maxL);
+            const rStreakW    = [...streakStats].filter(s=>s.maxW>=2).sort((a,b) => b.maxW - a.maxW);
+            const rStreakL    = [...streakStats].filter(s=>s.maxL>=2).sort((a,b) => b.maxL - a.maxL);
 
 
             // ── Stats tennis : 3es sets, sets au 7e jeu, duels ──
@@ -2977,7 +2978,7 @@ export default function PadelTracker() {
               if (winner === x) d.wx++; else d.wy++;
             });
             const qIds = new Set(qualified3.map(p => p.id));
-            const duels = Object.values(duelMap).filter(d => qIds.has(d.x) && qIds.has(d.y));
+            const duels = Object.values(duelMap).filter(d => d.n >= 2);
             const duelLabel = d => `${pName(d.x)} vs ${pName(d.y)}`;
             const duelScore = d => `${d.wx}-${d.wy}`;
             const rRivalry = [...duels].sort((a, b) => b.n - a.n || Math.abs(a.wx - a.wy) - Math.abs(b.wx - b.wy));
@@ -2993,9 +2994,9 @@ export default function PadelTracker() {
               rBagelsAgainst[0] && { icon: "😵", title: "Encaisseur de 6-0", holder: rBagelsAgainst[0].name, value: `${bagelsAgainst[rBagelsAgainst[0].id]}`, color: C.red,
                 detail: <Top3 valueColor={C.red} entries={rBagelsAgainst.map(p => ({ label: p.name, value: `${bagelsAgainst[p.id]} set${bagelsAgainst[p.id] > 1 ? "s" : ""} blanc${bagelsAgainst[p.id] > 1 ? "s" : ""}` }))} /> },
               rStreakW[0] && rStreakW[0].maxW >= 2 && { icon: "⚡", title: "Série de victoires", holder: rStreakW[0].name, value: `${rStreakW[0].maxW}`, color: C.green,
-                detail: <Top3 valueColor={C.green} entries={rStreakW.map(s => ({ label: s.name, value: `${s.maxW} victoires` }))} /> },
+                detail: <Top3 valueColor={C.green} entries={rStreakW.map(s => ({ label: s.name, value: `${s.maxW} victoires${s.onW ? " (en cours)" : ""}` }))} /> },
               rStreakL[0] && rStreakL[0].maxL >= 2 && { icon: "❄️", title: "Série de défaites", holder: rStreakL[0].name, value: `${rStreakL[0].maxL}`, color: C.red,
-                detail: <Top3 valueColor={C.red} entries={rStreakL.map(s => ({ label: s.name, value: `${s.maxL} défaites` }))} /> },
+                detail: <Top3 valueColor={C.red} entries={rStreakL.map(s => ({ label: s.name, value: `${s.maxL} défaites${s.onL ? " (en cours)" : ""}` }))} /> },
               rThird[0] && { icon: "🔥", title: "3es sets remportés", holder: rThird[0].name, value: `${thirdSetWins[rThird[0].id]}`, color: C.accent,
                 detail: <Top3 valueColor={C.accent} entries={rThird.map(p => ({ label: p.name, value: `${thirdSetWins[p.id]} match${thirdSetWins[p.id] > 1 ? "s" : ""} décisif${thirdSetWins[p.id] > 1 ? "s" : ""}` }))} /> },
               rSeven[0] && { icon: "7️⃣", title: "Sets gagnés au 7e jeu", holder: rSeven[0].name, value: `${sevenSets[rSeven[0].id]}`, color: C.blue,
